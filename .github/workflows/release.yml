@@ -5,9 +5,17 @@ on:
     tags:
       - 'v*'
   workflow_dispatch:
+    inputs:
+      build_target:
+        description: Build every platform or one target
+        type: choice
+        options: [all, android, linux, windows, web]
+        default: all
+        required: true
 
 jobs:
   build-android:
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.build_target == 'all' || inputs.build_target == 'android' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -19,15 +27,46 @@ jobs:
         with:
           flutter-version: '3.41.9'
           channel: 'stable'
+      - name: Restore stable owner-preview Android signing key
+        env:
+          ANDROID_PREVIEW_KEYSTORE_B64: ${{ secrets.ANDROID_PREVIEW_KEYSTORE_B64 }}
+        run: |
+          if [[ -z "$ANDROID_PREVIEW_KEYSTORE_B64" ]]; then
+            echo 'ANDROID_PREVIEW_KEYSTORE_B64 repository secret is required.' >&2
+            exit 1
+          fi
+          mkdir -p "$HOME/.android"
+          printf '%s' "$ANDROID_PREVIEW_KEYSTORE_B64" | base64 --decode > "$HOME/.android/debug.keystore"
+          chmod 600 "$HOME/.android/debug.keystore"
+      - name: Verify owner-preview signing key
+        run: |
+          fingerprint="$(keytool -list -v -alias androiddebugkey -keystore "$HOME/.android/debug.keystore" -storepass android | awk -F ': ' '/SHA256:/{gsub(":", "", $2); print tolower($2)}')"
+          if [[ "$fingerprint" != "b8af9d95bd72793e817c2bec78f3e1360d96456ef47db5260ed0d5a19934fe3e" ]]; then
+            echo "Owner-preview keystore fingerprint mismatch: $fingerprint" >&2
+            exit 1
+          fi
       - name: Build Android APK
         run: flutter build apk --release --android-skip-build-dependency-validation
+      - name: Verify owner-preview APK signature
+        run: |
+          sdk_dir="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          apksigner="$(find "$sdk_dir/build-tools" -maxdepth 2 -type f -name apksigner -print | sort -V | tail -n 1)"
+          apk='build/app/outputs/flutter-apk/app-release.apk'
+          "$apksigner" verify --verbose "$apk"
+          fingerprint="$(keytool -printcert -jarfile "$apk" | awk -F ': ' '/SHA256:/{gsub(":", "", $2); print tolower($2); exit}')"
+          if [[ "$fingerprint" != "b8af9d95bd72793e817c2bec78f3e1360d96456ef47db5260ed0d5a19934fe3e" ]]; then
+            echo "Owner-preview APK fingerprint mismatch: $fingerprint" >&2
+            exit 1
+          fi
       - name: Upload Android Artifact
         uses: actions/upload-artifact@v4
         with:
           name: Focus-Clock-Android-APK
           path: build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
 
   build-linux:
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.build_target == 'all' || inputs.build_target == 'linux' }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -49,8 +88,10 @@ jobs:
         with:
           name: Focus-Clock-Linux-x64
           path: Focus-Clock-Linux-x64.tar.gz
+          if-no-files-found: error
 
   build-windows:
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.build_target == 'all' || inputs.build_target == 'windows' }}
     runs-on: windows-latest
     env:
       CMAKE_POLICY_VERSION_MINIMUM: "3.5"
@@ -71,8 +112,10 @@ jobs:
         with:
           name: Focus-Clock-Windows-x64
           path: Focus-Clock-Windows-x64.zip
+          if-no-files-found: error
 
   build-web:
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.build_target == 'all' || inputs.build_target == 'web' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -89,6 +132,7 @@ jobs:
         with:
           name: Focus-Clock-Web
           path: Focus-Clock-Web.zip
+          if-no-files-found: error
   publish-release:
     if: startsWith(github.ref, 'refs/tags/')
     needs: [build-android, build-linux, build-windows, build-web]
@@ -109,9 +153,24 @@ jobs:
           mv release-assets/Focus-Clock-Linux-x64/Focus-Clock-Linux-x64.tar.gz release-assets/Focus-Clock-Linux-x64.tar.gz
           mv release-assets/Focus-Clock-Windows-x64/Focus-Clock-Windows-x64.zip release-assets/Focus-Clock-Windows-x64.zip
           mv release-assets/Focus-Clock-Web/Focus-Clock-Web.zip release-assets/Focus-Clock-Web.zip
+          cd release-assets
+          sha256sum Focus-Clock-Android-APK.apk Focus-Clock-Linux-x64.tar.gz Focus-Clock-Windows-x64.zip Focus-Clock-Web.zip > SHA256SUMS.txt
+          cat > INSTALL.txt <<'EOF'
+          Focus Clock owner preview
+
+          Android: install Focus-Clock-Android-APK.apk. For upgrades, install over the existing app to retain local data. This APK uses the stable owner-preview signing key; it is not Play Store signed.
+          Linux: extract Focus-Clock-Linux-x64.tar.gz and run focus_clock.
+          Windows: extract Focus-Clock-Windows-x64.zip and run focus_clock.exe.
+          Web: upload Focus-Clock-Web.zip contents to a static HTTPS host.
+
+          Verify release files with sha256sum --check SHA256SUMS.txt.
+          EOF
+          cd ..
           gh release create "$TAG_NAME" \
             release-assets/Focus-Clock-Android-APK.apk \
             release-assets/Focus-Clock-Linux-x64.tar.gz \
             release-assets/Focus-Clock-Windows-x64.zip \
             release-assets/Focus-Clock-Web.zip \
+            release-assets/INSTALL.txt \
+            release-assets/SHA256SUMS.txt \
             --verify-tag --title "Focus Clock $TAG_NAME — Ecosystem Preview" --generate-notes --prerelease
