@@ -13,6 +13,10 @@ class Task {
 
   String? description;
 
+  /// Optional user-defined task audit category and visual tag.
+  String? category;
+  int? colorValue;
+
   /// 0 = low, 1 = high
   short importance = 0;
 
@@ -25,7 +29,7 @@ class Task {
   DateTime? updatedAt;
 
   // ── Scheduling inside Clock ───────────────────────────────────────────────
-  
+
   /// The ID of the Activity block this task is assigned to
   int? activityId;
 
@@ -91,12 +95,9 @@ class SubTask {
   bool isCompleted;
 
   factory SubTask.fromJson(Map<String, dynamic> json) => SubTask(
-        title: json['title'] as String,
-        isCompleted: json['isCompleted'] as bool? ?? false,
-      );
+    title: json['title'] as String,
+    isCompleted: json['isCompleted'] as bool? ?? false,
+  );
 
-  Map<String, dynamic> toJson() => {
-        'title': title,
-        'isCompleted': isCompleted,
-      };
+  Map<String, dynamic> toJson() => {'title': title, 'isCompleted': isCompleted};
 }

@@ -8,6 +8,7 @@ import '../../models/activity.dart';
 import '../../models/task.dart';
 import '../../providers/providers.dart';
 import '../shell/task_detail_sheet.dart';
+import '../shell/task_color_picker.dart';
 import 'day_plan_range.dart';
 import 'energy_category.dart';
 import 'package:uuid/uuid.dart';
@@ -23,6 +24,9 @@ class _DayPlannerViewState extends ConsumerState<DayPlannerView> {
   final _titleController = TextEditingController();
   final _locationController = TextEditingController();
   final _noteController = TextEditingController();
+  final _taskCategoryController = TextEditingController();
+  String? _taskCategory;
+  int? _taskColor;
   EnergyCategory? _category;
   String? _parentGroupId;
   Map<AmPmHalf, int> _parentActivityIds = const {};
@@ -45,6 +49,7 @@ class _DayPlannerViewState extends ConsumerState<DayPlannerView> {
     _titleController.dispose();
     _locationController.dispose();
     _noteController.dispose();
+    _taskCategoryController.dispose();
     super.dispose();
   }
 
@@ -91,6 +96,15 @@ class _DayPlannerViewState extends ConsumerState<DayPlannerView> {
                     onClose: _close,
                     onShift: (days) => _shiftDay(date, days),
                   ),
+                  if (activities.isEmpty &&
+                      _parentGroupId == null &&
+                      _start == null) ...[
+                    const SizedBox(height: 8),
+                    const Text(
+                      'Rencanakan malam atau pagi. Isi blok, lalu mulai Deep work.',
+                      style: TextStyle(color: AppPalette.textDim, fontSize: 15),
+                    ),
+                  ],
                   SizedBox(height: vertical ? 16 : 24),
                   if (!keyboardOpen) ...[
                     Text(
@@ -230,6 +244,28 @@ class _DayPlannerViewState extends ConsumerState<DayPlannerView> {
                             minimumSize: const Size(0, 48),
                             padding: const EdgeInsets.symmetric(horizontal: 8),
                             foregroundColor: AppPalette.textDim,
+                          ),
+                        ),
+                      ),
+                    if (_parentGroupId != null)
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: TextButton.icon(
+                          onPressed: _chooseTaskCategory,
+                          icon: Icon(
+                            Icons.sell_outlined,
+                            size: 18,
+                            color: _taskColor == null
+                                ? AppPalette.textDim
+                                : Color(_taskColor!),
+                          ),
+                          label: Text(_taskCategory ?? 'Kategori · opsional'),
+                          style: TextButton.styleFrom(
+                            minimumSize: const Size(0, 44),
+                            padding: const EdgeInsets.symmetric(horizontal: 8),
+                            foregroundColor: _taskCategory == null
+                                ? AppPalette.textDim
+                                : AppPalette.text,
                           ),
                         ),
                       ),
@@ -905,6 +941,8 @@ class _DayPlannerViewState extends ConsumerState<DayPlannerView> {
           if (_noteController.text.trim().isNotEmpty)
             _noteController.text.trim(),
         ].join('\n')
+        ..category = _taskCategory
+        ..colorValue = _taskColor
         ..activityId = _parentActivityIds[half]
         ..date = dateOnly(date)
         ..ampmHalf = half
@@ -936,6 +974,8 @@ class _DayPlannerViewState extends ConsumerState<DayPlannerView> {
       _titleController.clear();
       _locationController.clear();
       _noteController.clear();
+      _taskCategory = null;
+      _taskColor = null;
       _showTaskDetails = false;
     });
   }
@@ -954,6 +994,8 @@ class _DayPlannerViewState extends ConsumerState<DayPlannerView> {
       _titleController.clear();
       _locationController.clear();
       _noteController.clear();
+      _taskCategory = null;
+      _taskColor = null;
       _showTaskDetails = false;
     });
   }
@@ -966,6 +1008,108 @@ class _DayPlannerViewState extends ConsumerState<DayPlannerView> {
   }
 
   void _close() => ref.read(dayPlannerOpenProvider.notifier).state = false;
+
+  Future<void> _chooseTaskCategory() async {
+    _taskCategoryController.text = _taskCategory ?? '';
+    var color = _taskColor;
+    final result = await showDialog<(String?, int?)?>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: const Text('Kategori task'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: _taskCategoryController,
+                autofocus: true,
+                textCapitalization: TextCapitalization.words,
+                decoration: const InputDecoration(
+                  hintText: 'Belajar, proyek, admin…',
+                ),
+              ),
+              const SizedBox(height: 16),
+              Wrap(
+                spacing: 10,
+                children:
+                    [
+                          null,
+                          0xFF74A9C8,
+                          0xFF8FAF86,
+                          0xFFE0A66B,
+                          0xFFC98787,
+                          0xFFA894C4,
+                          0xFF9B9A92,
+                        ]
+                        .map(
+                          (value) => GestureDetector(
+                            onTap: () => setDialogState(() => color = value),
+                            child: Container(
+                              width: 28,
+                              height: 28,
+                              decoration: BoxDecoration(
+                                color: value == null
+                                    ? AppPalette.card
+                                    : Color(value),
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: color == value
+                                      ? AppPalette.text
+                                      : AppPalette.stroke,
+                                  width: color == value ? 2 : 1,
+                                ),
+                              ),
+                              child: value == null
+                                  ? const Icon(
+                                      Icons.block,
+                                      size: 15,
+                                      color: AppPalette.textDim,
+                                    )
+                                  : null,
+                            ),
+                          ),
+                        )
+                        .toList(),
+              ),
+              TextButton.icon(
+                onPressed: () async {
+                  final picked = await showTaskColorPicker(
+                    context,
+                    currentColor: color,
+                  );
+                  if (picked != null) setDialogState(() => color = picked);
+                },
+                icon: const Icon(Icons.palette_outlined, size: 18),
+                label: const Text('Warna bebas'),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, ('', null)),
+              child: const Text('Hapus kategori'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Batal'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, (
+                _taskCategoryController.text.trim(),
+                color,
+              )),
+              child: const Text('Pakai'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (!mounted || result == null) return;
+    setState(() {
+      _taskCategory = result.$1?.isEmpty == true ? null : result.$1;
+      _taskColor = result.$2;
+    });
+  }
 
   void _shiftDay(DateTime date, int days) {
     ref.read(currentDateProvider.notifier).state = dateOnly(
@@ -984,105 +1128,181 @@ class _DayPlannerViewState extends ConsumerState<DayPlannerView> {
   }
 }
 
-class _BlockTaskList extends ConsumerWidget {
+class _BlockTaskList extends ConsumerStatefulWidget {
   const _BlockTaskList({required this.tasks});
 
   final List<Task> tasks;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_BlockTaskList> createState() => _BlockTaskListState();
+}
+
+class _BlockTaskListState extends ConsumerState<_BlockTaskList> {
+  String? _categoryFilter;
+
+  @override
+  Widget build(BuildContext context) {
     final largeText = MediaQuery.textScalerOf(context).scale(1) > 1.35;
+    final categories =
+        widget.tasks
+            .map((task) => task.category)
+            .whereType<String>()
+            .where((value) => value.isNotEmpty)
+            .toSet()
+            .toList()
+          ..sort();
+    final visibleTasks = _categoryFilter == null
+        ? widget.tasks
+        : widget.tasks
+              .where((task) => task.category == _categoryFilter)
+              .toList();
     return ConstrainedBox(
-      constraints: const BoxConstraints(maxHeight: 156),
-      child: ListView.separated(
-        shrinkWrap: true,
-        itemCount: tasks.length,
-        separatorBuilder: (_, _) => const SizedBox(height: 3),
-        itemBuilder: (context, index) {
-          final task = tasks[index];
-          final start = task.startMinute == null
-              ? null
-              : toUiMinute(task.startMinute!, task.ampmHalf);
-          final end = task.endMinute == null
-              ? null
-              : toUiMinute(task.endMinute!, task.ampmHalf);
-          final time = start == null || end == null
-              ? null
-              : '${_formatMinute(start)}–${_formatMinute(end)}';
-          final content = Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                task.title,
-                maxLines: largeText ? 2 : 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 17,
-                  color: AppPalette.text,
-                  decoration: task.isCompleted
-                      ? TextDecoration.lineThrough
-                      : null,
-                ),
-              ),
-              if (task.description?.isNotEmpty == true)
-                Text(
-                  task.description!,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 14,
-                    color: AppPalette.textDim,
-                  ),
-                ),
-            ],
-          );
-          if (largeText) {
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (time != null)
-                  Text(
-                    time,
-                    style: const TextStyle(
-                      fontSize: 14,
-                      color: AppPalette.textDim,
-                    ),
-                  ),
-                content,
-              ],
-            );
-          }
-          return InkWell(
-            onTap: () => ref.read(taskRepoProvider).toggleCompletion(task.id),
-            onLongPress: () => showTaskDetailSheet(context, task),
-            borderRadius: BorderRadius.circular(8),
-            child: Row(
-              children: [
-                if (time != null)
-                  SizedBox(
-                    width: 116,
-                    child: Text(
-                      time,
-                      style: const TextStyle(
-                        fontSize: 15,
-                        color: AppPalette.textDim,
+      constraints: const BoxConstraints(maxHeight: 220),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (categories.isNotEmpty)
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  for (final category in [null, ...categories])
+                    Padding(
+                      padding: const EdgeInsets.only(right: 6),
+                      child: ChoiceChip(
+                        label: Text(category ?? 'Semua'),
+                        selected: _categoryFilter == category,
+                        onSelected: (_) =>
+                            setState(() => _categoryFilter = category),
+                        visualDensity: VisualDensity.compact,
+                        labelStyle: const TextStyle(fontSize: 13),
                       ),
                     ),
-                  ),
-                Expanded(child: content),
-                Icon(
-                  task.isCompleted
-                      ? Icons.check_circle_rounded
-                      : Icons.circle_outlined,
-                  size: 19,
-                  color: task.isCompleted
-                      ? AppPalette.accent
-                      : AppPalette.textDim,
-                ),
-              ],
+                ],
+              ),
             ),
-          );
-        },
+          Expanded(
+            child: ListView.separated(
+              shrinkWrap: true,
+              itemCount: visibleTasks.length,
+              separatorBuilder: (_, _) => const SizedBox(height: 3),
+              itemBuilder: (context, index) {
+                final task = visibleTasks[index];
+                final start = task.startMinute == null
+                    ? null
+                    : toUiMinute(task.startMinute!, task.ampmHalf);
+                final end = task.endMinute == null
+                    ? null
+                    : toUiMinute(task.endMinute!, task.ampmHalf);
+                final time = start == null || end == null
+                    ? null
+                    : '${_formatMinute(start)}–${_formatMinute(end)}';
+                final content = Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      task.title,
+                      maxLines: largeText ? 2 : 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 17,
+                        color: AppPalette.text,
+                        decoration: task.isCompleted
+                            ? TextDecoration.lineThrough
+                            : null,
+                      ),
+                    ),
+                    if (task.category?.isNotEmpty == true)
+                      Text(
+                        task.category!,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: task.colorValue == null
+                              ? AppPalette.textDim
+                              : Color(task.colorValue!),
+                        ),
+                      ),
+                    if (task.description?.isNotEmpty == true)
+                      Text(
+                        task.description!,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 14,
+                          color: AppPalette.textDim,
+                        ),
+                      ),
+                  ],
+                );
+                return InkWell(
+                  onTap: () =>
+                      ref.read(taskRepoProvider).toggleCompletion(task.id),
+                  onLongPress: () => showTaskDetailSheet(context, task),
+                  borderRadius: BorderRadius.circular(8),
+                  child: Row(
+                    children: largeText
+                        ? [
+                            if (time != null)
+                              Text(
+                                time,
+                                style: const TextStyle(
+                                  fontSize: 14,
+                                  color: AppPalette.textDim,
+                                ),
+                              ),
+                            Row(
+                              children: [
+                                Expanded(child: content),
+                                IconButton(
+                                  tooltip: 'Opsi task',
+                                  onPressed: () =>
+                                      showTaskDetailSheet(context, task),
+                                  icon: const Icon(Icons.more_horiz_rounded),
+                                ),
+                              ],
+                            ),
+                          ]
+                        : [
+                            if (task.colorValue != null)
+                              Container(
+                                width: 5,
+                                height: 34,
+                                margin: const EdgeInsets.only(right: 9),
+                                decoration: BoxDecoration(
+                                  color: Color(task.colorValue!),
+                                  borderRadius: BorderRadius.circular(4),
+                                ),
+                              ),
+                            if (time != null)
+                              SizedBox(
+                                width: 116,
+                                child: Text(
+                                  time,
+                                  style: const TextStyle(
+                                    fontSize: 15,
+                                    color: AppPalette.textDim,
+                                  ),
+                                ),
+                              ),
+                            Expanded(child: content),
+                            Icon(
+                              task.isCompleted
+                                  ? Icons.check_circle_rounded
+                                  : Icons.circle_outlined,
+                              size: 19,
+                              color: task.isCompleted
+                                  ? AppPalette.accent
+                                  : AppPalette.textDim,
+                            ),
+                          ],
+                  ),
+                );
+              },
+            ),
+          ),
+        ],
       ),
     );
   }

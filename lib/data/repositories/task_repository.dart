@@ -61,6 +61,8 @@ class TaskRepository {
     'id': task.id,
     'title': task.title,
     'description': task.description,
+    'category': task.category,
+    'colorValue': task.colorValue,
     'importance': task.importance,
     'deadline': task.deadline?.toIso8601String(),
     'isCompleted': task.isCompleted,
@@ -88,6 +90,8 @@ class TaskRepository {
       ..id = value['id'] as int
       ..title = value['title'] as String
       ..description = value['description'] as String?
+      ..category = value['category'] as String?
+      ..colorValue = (value['colorValue'] as num?)?.toInt()
       ..importance = (value['importance'] as num?)?.toInt() ?? 0
       ..deadline = date('deadline')
       ..isCompleted = value['isCompleted'] as bool? ?? false

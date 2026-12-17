@@ -38,6 +38,7 @@ class _FocusSessionViewState extends ConsumerState<FocusSessionView>
     with SingleTickerProviderStateMixin {
   late AnimationController _pulseCtrl;
   bool _isPaused = false;
+  String? _currentTaskTitle;
   bool _isCompleted = false;
   String? _selectedReflection;
 
@@ -93,6 +94,7 @@ class _FocusSessionViewState extends ConsumerState<FocusSessionView>
     }
 
     PipTimerBridge.setTimerActive(true);
+    _loadCurrentTask();
     _syncNotification();
     _startCountdown();
   }
@@ -101,8 +103,28 @@ class _FocusSessionViewState extends ConsumerState<FocusSessionView>
     PipTimerBridge.updateLiveNotification(
       title: widget.activity.title.isNotEmpty ? widget.activity.title : 'Fokus',
       timeStr: _formatTimer(_remainingSeconds),
-      details: _isPaused ? 'Dijeda' : 'Tetap tenang & sadar',
+      details: _isPaused
+          ? 'Dijeda'
+          : _currentTaskTitle ?? 'Tetap tenang & sadar',
     );
+  }
+
+  Future<void> _loadCurrentTask() async {
+    final tasks = await ref.read(taskRepoProvider).getAll();
+    final now = DateTime.now();
+    final minute = minuteOfHalf(now);
+    final current = tasks.where((task) {
+      return task.activityId == widget.activity.id &&
+          !task.isCompleted &&
+          task.startMinute != null &&
+          task.endMinute != null &&
+          task.ampmHalf == halfOfNow(now) &&
+          minute >= task.startMinute! &&
+          minute < task.endMinute!;
+    }).toList();
+    if (!mounted || current.isEmpty) return;
+    setState(() => _currentTaskTitle = current.first.title);
+    _syncNotification();
   }
 
   void _startCountdown() {
@@ -425,6 +447,16 @@ class _FocusSessionViewState extends ConsumerState<FocusSessionView>
             ],
           ),
         ),
+        if (_currentTaskTitle != null) ...[
+          const SizedBox(height: 12),
+          Text(
+            _currentTaskTitle!,
+            maxLines: 2,
+            textAlign: TextAlign.center,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(color: AppPalette.textDim, fontSize: 18),
+          ),
+        ],
         const SizedBox(height: 36),
 
         // Hero Breathing Timer Circle
