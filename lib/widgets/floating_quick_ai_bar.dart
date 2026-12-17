@@ -173,7 +173,7 @@ class _FloatingQuickAiBarState extends ConsumerState<FloatingQuickAiBar> {
                           const Icon(Icons.auto_awesome_rounded, size: 15, color: Colors.black),
                           const SizedBox(width: 6),
                           Text(
-                            _isExpanded ? 'Tutup Prompt' : 'Gemini AI Focus',
+                            _isExpanded ? 'Tutup' : 'AI',
                             style: const TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w700,

@@ -189,7 +189,7 @@ class _NowNextCardState extends ConsumerState<NowNextCard> {
                         isGoalStep: focusGoal.isNotEmpty &&
                             currentActivity.focusGoalLink == focusGoal,
                       )
-                    : _buildFreeTimePill(
+                    : _buildScheduleStatus(
                         nextActivity,
                         isGoalStep: focusGoal.isNotEmpty &&
                             nextActivity?.focusGoalLink == focusGoal,
@@ -371,7 +371,7 @@ class _NowNextCardState extends ConsumerState<NowNextCard> {
     );
   }
 
-  Widget _buildFreeTimePill(
+  Widget _buildScheduleStatus(
     Activity? next, {
     required bool isGoalStep,
   }) {
@@ -395,13 +395,13 @@ class _NowNextCardState extends ConsumerState<NowNextCard> {
             mainAxisSize: MainAxisSize.min,
             children: [
               const Text(
-                'Waktu Luang',
+                'Jadwal hari ini',
                 style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: AppPalette.text),
               ),
               const SizedBox(height: 2),
               Text(
                 next == null
-                    ? 'Tidak ada jadwal tersisa'
+                    ? 'Belum ada kegiatan'
                     : '${isGoalStep ? 'Tujuan • ' : 'Berikutnya: '}${next.title}',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
@@ -456,16 +456,17 @@ class _GoalCue extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 2),
-                    Text(
-                      hasGoal ? goal : 'Tulis tujuan yang ingin kamu ingat',
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: hasGoal ? FontWeight.w600 : FontWeight.w500,
-                        color: hasGoal ? AppPalette.text : AppPalette.textDim,
+                    if (hasGoal)
+                      Text(
+                        goal,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w600,
+                          color: AppPalette.text,
+                        ),
                       ),
-                    ),
                     if (hasGoal) ...[
                       const SizedBox(height: 3),
                       Text(
