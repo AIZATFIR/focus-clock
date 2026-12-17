@@ -3,27 +3,26 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/theme.dart';
-import '../providers/providers.dart';
 import '../services/firebase_sync_service.dart';
 
-Future<void> showGoogleAuthDialog(BuildContext context, WidgetRef ref) async {
+Future<void> showGoogleAccountDialog(BuildContext context, WidgetRef ref) async {
   SystemSound.play(SystemSoundType.click);
   HapticFeedback.mediumImpact();
 
   return showDialog<void>(
     context: context,
-    builder: (ctx) => const _GoogleAuthModal(),
+    builder: (ctx) => const _GoogleAccountModal(),
   );
 }
 
-class _GoogleAuthModal extends ConsumerStatefulWidget {
-  const _GoogleAuthModal();
+class _GoogleAccountModal extends ConsumerStatefulWidget {
+  const _GoogleAccountModal();
 
   @override
-  ConsumerState<_GoogleAuthModal> createState() => _GoogleAuthModalState();
+  ConsumerState<_GoogleAccountModal> createState() => _GoogleAccountModalState();
 }
 
-class _GoogleAuthModalState extends ConsumerState<_GoogleAuthModal> {
+class _GoogleAccountModalState extends ConsumerState<_GoogleAccountModal> {
   bool _isLoading = false;
   String? _errorMessage;
 
@@ -42,10 +41,6 @@ class _GoogleAuthModalState extends ConsumerState<_GoogleAuthModal> {
 
       if (user != null) {
         final email = user.email ?? '';
-        ref.read(gcalSignedInProvider.notifier).state = true;
-        final gcalSvc = ref.read(gcalServiceProvider);
-        await gcalSvc.signIn(fallbackEmail: email);
-
         if (mounted) {
           setState(() => _isLoading = false);
           ScaffoldMessenger.of(context).showSnackBar(
@@ -57,7 +52,7 @@ class _GoogleAuthModalState extends ConsumerState<_GoogleAuthModal> {
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
-                      '🎉 Terhubung: $email\nSinkronisasi Cloud Firebase & Google Calendar Aktif!',
+                      'Akun tersambung: $email',
                       style: const TextStyle(fontWeight: FontWeight.bold),
                     ),
                   ),
@@ -89,15 +84,13 @@ class _GoogleAuthModalState extends ConsumerState<_GoogleAuthModal> {
 
     try {
       await ref.read(firebaseSyncServiceProvider).signOut();
-      await ref.read(gcalServiceProvider).signOut();
-      ref.read(gcalSignedInProvider.notifier).state = false;
 
       if (mounted) {
         setState(() => _isLoading = false);
         Navigator.of(context).pop();
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('Akun Google berhasil terputus.'),
+            content: Text('Akun terputus.'),
           ),
         );
       }
@@ -190,7 +183,7 @@ class _GoogleAuthModalState extends ConsumerState<_GoogleAuthModal> {
                               ),
                               SizedBox(height: 2),
                               Text(
-                                'Focus Clock Cloud & Calendar Sync',
+                                'Sinkronisasi Focus Clock',
                                 style: TextStyle(
                                   fontSize: 11,
                                   color: AppPalette.textDim,
@@ -277,7 +270,7 @@ class _GoogleAuthModalState extends ConsumerState<_GoogleAuthModal> {
                       ),
                       const SizedBox(height: 16),
                       const Text(
-                        'Aktivitas Focus Clock tersinkronisasi otomatis secara real-time ke Cloud Firestore & Google Calendar.',
+                        'Aktivitas tersimpan di Firestore dan tersedia di perangkat lain.',
                         style: TextStyle(fontSize: 12, color: AppPalette.textDim, height: 1.4),
                       ),
                       const SizedBox(height: 24),
@@ -291,7 +284,7 @@ class _GoogleAuthModalState extends ConsumerState<_GoogleAuthModal> {
                             ),
                             onPressed: _isLoading ? null : _handleSignOut,
                             icon: const Icon(Icons.logout_rounded, size: 18),
-                            label: const Text('Disconnect Account'),
+                            label: const Text('Keluar'),
                           ),
                           const Spacer(),
                           ElevatedButton(
@@ -307,14 +300,14 @@ class _GoogleAuthModalState extends ConsumerState<_GoogleAuthModal> {
                       ),
                     ] else ...[
                       const Text(
-                        'Hubungkan akun Google resmi untuk sinkronisasi aktivitas, preset, dan kalender di seluruh perangkat:',
+                        'Hubungkan akun Google untuk menyinkronkan aktivitas di perangkat lain:',
                         style: TextStyle(fontSize: 13, color: AppPalette.text, height: 1.4),
                       ),
                       const SizedBox(height: 16),
 
                       // OAuth Scopes Authorization List
                       const Text(
-                        'IZIN AKSES RESMI GOOGLE (SCOPES):',
+                        'AKUN & DATA',
                         style: TextStyle(
                           fontSize: 10,
                           fontWeight: FontWeight.w800,
@@ -323,9 +316,8 @@ class _GoogleAuthModalState extends ConsumerState<_GoogleAuthModal> {
                         ),
                       ),
                       const SizedBox(height: 8),
-                      const _ScopeItem(title: 'Firebase Authentication & Cloud Storage'),
-                      const _ScopeItem(title: 'Google Calendar API v3 (Read/Write)'),
-                      const _ScopeItem(title: 'Sinkronisasi Otomatis Seluruh Perangkat (Web, Android & Desktop)'),
+                      const _ScopeItem(title: 'Google sign-in untuk akun Focus Clock'),
+                      const _ScopeItem(title: 'Aktivitas disimpan di Cloud Firestore'),
                       
                       if (_errorMessage != null) ...[
                         const SizedBox(height: 12),
@@ -368,7 +360,7 @@ class _GoogleAuthModalState extends ConsumerState<_GoogleAuthModal> {
                                 child: const Text('G', style: TextStyle(color: Color(0xFF4285F4), fontWeight: FontWeight.w900, fontSize: 13)),
                               ),
                         label: Text(
-                          _isLoading ? 'Membuka Google OAuth...' : 'Lanjutkan dengan Google',
+                          _isLoading ? 'Menghubungkan…' : 'Lanjutkan dengan Google',
                           style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
                         ),
                       ),

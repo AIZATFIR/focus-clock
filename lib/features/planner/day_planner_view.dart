@@ -11,6 +11,7 @@ import '../shell/task_detail_sheet.dart';
 import '../shell/task_color_picker.dart';
 import 'day_plan_range.dart';
 import 'energy_category.dart';
+import 'task_audit_sheet.dart';
 import 'package:uuid/uuid.dart';
 
 class DayPlannerView extends ConsumerStatefulWidget {
@@ -41,6 +42,17 @@ class _DayPlannerViewState extends ConsumerState<DayPlannerView> {
   bool _showTaskDetails = false;
   bool _saving = false;
 
+  @override
+  void initState() {
+    super.initState();
+    final task = ref.read(schedulingTaskProvider);
+    if (task != null) {
+      _titleController.text = task.title;
+      _taskCategory = task.category;
+      _taskColor = task.colorValue;
+    }
+  }
+
   bool get _showRangeControls =>
       _start != null && _end != null && (!_isDragging || _dragStartedWithRange);
 
@@ -55,7 +67,16 @@ class _DayPlannerViewState extends ConsumerState<DayPlannerView> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen<Task?>(schedulingTaskProvider, (previous, task) {
+      if (task == null) return;
+      setState(() {
+        _titleController.text = task.title;
+        _taskCategory = task.category;
+        _taskColor = task.colorValue;
+      });
+    });
     final date = ref.watch(currentDateProvider);
+    final schedulingTask = ref.watch(schedulingTaskProvider);
     final activities =
         ref.watch(activitiesByDateProvider).valueOrNull ?? const <Activity>[];
     final tasks =
@@ -95,7 +116,46 @@ class _DayPlannerViewState extends ConsumerState<DayPlannerView> {
                     date: date,
                     onClose: _close,
                     onShift: (days) => _shiftDay(date, days),
+                    onAudit: _openTaskAudit,
                   ),
+                  if (schedulingTask != null) ...[
+                    const SizedBox(height: 6),
+                    Row(
+                      children: [
+                        const Icon(
+                          Icons.schedule_rounded,
+                          color: AppPalette.accent,
+                          size: 18,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            schedulingTask.title,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: AppPalette.accent,
+                              fontSize: 16,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: 'Batalkan penjadwalan',
+                          onPressed: () {
+                            ref.read(schedulingTaskProvider.notifier).state =
+                                null;
+                            setState(() {
+                              _titleController.clear();
+                              _taskCategory = null;
+                              _taskColor = null;
+                            });
+                          },
+                          icon: const Icon(Icons.close_rounded, size: 20),
+                        ),
+                      ],
+                    ),
+                  ],
                   if (activities.isEmpty &&
                       _parentGroupId == null &&
                       _start == null) ...[
@@ -346,6 +406,7 @@ class _DayPlannerViewState extends ConsumerState<DayPlannerView> {
     bool expandVertical = true,
   }) {
     final ready = _category != null;
+    final canSelectExistingBlock = activities.isNotEmpty;
     final conflict = _hasConflict(activities, tasks);
     final startFraction = _start == null ? null : _start! / 1440;
     final endFraction = _end == null ? null : _end! / 1440;
@@ -413,7 +474,7 @@ class _DayPlannerViewState extends ConsumerState<DayPlannerView> {
                           _dragAnchor = (local / extent).clamp(0.0, 1.0);
                         }
                       : null,
-                  onTapUp: ready
+                  onTapUp: ready || canSelectExistingBlock
                       ? (details) {
                           final local = vertical
                               ? details.localPosition.dy
@@ -423,6 +484,28 @@ class _DayPlannerViewState extends ConsumerState<DayPlannerView> {
                             position: local,
                             extent: extent,
                           );
+                          Activity? existingBlock;
+                          for (final candidate in activities) {
+                            final blockStart = toUiMinute(
+                              candidate.startMinute,
+                              candidate.ampmHalf,
+                            );
+                            final blockEnd = toUiMinute(
+                              candidate.endMinute,
+                              candidate.ampmHalf,
+                            );
+                            if (minute >= blockStart && minute < blockEnd) {
+                              existingBlock = candidate;
+                              break;
+                            }
+                          }
+                          if (existingBlock != null) {
+                            _selectExistingBlock(existingBlock, activities);
+                            _dragAnchor = null;
+                            HapticFeedback.selectionClick();
+                            return;
+                          }
+                          if (!ready) return;
                           final range = dayPlanRangeFromPositions(
                             first: minute / 1440,
                             second: minute / 1440,
@@ -607,7 +690,9 @@ class _DayPlannerViewState extends ConsumerState<DayPlannerView> {
                         if (!ready)
                           Center(
                             child: Text(
-                              'Pilih jenis kegiatan',
+                              activities.isEmpty
+                                  ? 'Pilih jenis kegiatan'
+                                  : 'Pilih blok atau jenis kegiatan',
                               style: TextStyle(
                                 color: AppPalette.textDim,
                                 fontSize: 18,
@@ -818,7 +903,8 @@ class _DayPlannerViewState extends ConsumerState<DayPlannerView> {
       return true;
     }
     final activityConflict = activities.any((activity) {
-      if (_parentGroupId != null && activity.groupId == _parentGroupId) {
+      if (_parentActivityIds.values.contains(activity.id) ||
+          (_parentGroupId != null && activity.groupId == _parentGroupId)) {
         return false;
       }
       final activityStart = toUiMinute(
@@ -897,9 +983,12 @@ class _DayPlannerViewState extends ConsumerState<DayPlannerView> {
         _parentEnd = end;
         _start = null;
         _end = null;
-        _titleController.clear();
+        final taskToSchedule = ref.read(schedulingTaskProvider);
+        _titleController.text = taskToSchedule?.title ?? '';
         _locationController.clear();
         _noteController.clear();
+        _taskCategory = taskToSchedule?.category;
+        _taskColor = taskToSchedule?.colorValue;
         _showTaskDetails = false;
       });
     } catch (error) {
@@ -933,14 +1022,17 @@ class _DayPlannerViewState extends ConsumerState<DayPlannerView> {
         return;
       }
       final half = toDbHalf(start);
-      final task = Task()
+      final existingTask = ref.read(schedulingTaskProvider);
+      final editedDescription = [
+        if (_locationController.text.trim().isNotEmpty)
+          'Tempat: ${_locationController.text.trim()}',
+        if (_noteController.text.trim().isNotEmpty) _noteController.text.trim(),
+      ].join('\n');
+      final task = existingTask ?? Task()
         ..title = title
-        ..description = [
-          if (_locationController.text.trim().isNotEmpty)
-            'Tempat: ${_locationController.text.trim()}',
-          if (_noteController.text.trim().isNotEmpty)
-            _noteController.text.trim(),
-        ].join('\n')
+        ..description = editedDescription.isEmpty
+            ? existingTask?.description
+            : editedDescription
         ..category = _taskCategory
         ..colorValue = _taskColor
         ..activityId = _parentActivityIds[half]
@@ -948,8 +1040,14 @@ class _DayPlannerViewState extends ConsumerState<DayPlannerView> {
         ..ampmHalf = half
         ..startMinute = toDbMinute(start)
         ..endMinute = toDbEndMinute(end, half)
-        ..createdAt = DateTime.now();
-      await taskRepo.add(task);
+        ..updatedAt = DateTime.now();
+      if (existingTask == null) {
+        task.createdAt = DateTime.now();
+        await taskRepo.add(task);
+      } else {
+        await taskRepo.update(task);
+      }
+      ref.read(schedulingTaskProvider.notifier).state = null;
       if (!mounted) return;
       HapticFeedback.lightImpact();
       _clearRange();
@@ -1007,7 +1105,71 @@ class _DayPlannerViewState extends ConsumerState<DayPlannerView> {
     );
   }
 
+  void _selectExistingBlock(Activity selected, List<Activity> activities) {
+    final group = selected.groupId;
+    final blocks = activities.where((activity) {
+      return group == null
+          ? activity.id == selected.id
+          : activity.groupId == group;
+    }).toList();
+    final ids = <AmPmHalf, int>{};
+    var start = 1440;
+    var end = 0;
+    for (final block in blocks) {
+      ids[block.ampmHalf] = block.id;
+      final blockStart = toUiMinute(block.startMinute, block.ampmHalf);
+      final blockEnd = toUiMinute(block.endMinute, block.ampmHalf);
+      if (blockStart < start) start = blockStart;
+      if (blockEnd > end) end = blockEnd;
+    }
+    final category =
+        EnergyCategory.fromKey(selected.iconKey) ??
+        EnergyCategory(
+          key: selected.iconKey ?? 'activity:${selected.id}',
+          label: selected.title,
+          icon: Icons.circle_outlined,
+          color: Color(selected.colorValue),
+        );
+    final pendingTask = ref.read(schedulingTaskProvider);
+    setState(() {
+      _category = category;
+      _parentGroupId = group ?? 'activity-${selected.id}';
+      _parentActivityIds = ids;
+      _parentStart = start;
+      _parentEnd = end;
+      _start = null;
+      _end = null;
+      _titleController.text = pendingTask?.title ?? '';
+      _taskCategory = pendingTask?.category;
+      _taskColor = pendingTask?.colorValue;
+      _locationController.clear();
+      _noteController.clear();
+      _showTaskDetails = false;
+    });
+  }
+
   void _close() => ref.read(dayPlannerOpenProvider.notifier).state = false;
+
+  Future<void> _openTaskAudit() async {
+    if (_start != null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Simpan atau batalkan pilihan waktu dulu.'),
+        ),
+      );
+      return;
+    }
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: AppPalette.card,
+      useSafeArea: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (_) => const TaskAuditSheet(),
+    );
+  }
 
   Future<void> _chooseTaskCategory() async {
     _taskCategoryController.text = _taskCategory ?? '';
@@ -1172,43 +1334,82 @@ class _BlockTaskList extends ConsumerStatefulWidget {
 
 class _BlockTaskListState extends ConsumerState<_BlockTaskList> {
   String? _categoryFilter;
+  int? _colorFilter;
 
   @override
   Widget build(BuildContext context) {
     final largeText = MediaQuery.textScalerOf(context).scale(1) > 1.35;
     final categories =
         widget.tasks
-            .map((task) => task.category)
+            .map((task) => task.category?.trim())
             .whereType<String>()
             .where((value) => value.isNotEmpty)
             .toSet()
             .toList()
           ..sort();
-    final visibleTasks = _categoryFilter == null
-        ? widget.tasks
-        : widget.tasks
-              .where((task) => task.category == _categoryFilter)
-              .toList();
+    final colors =
+        widget.tasks
+            .map((task) => task.colorValue)
+            .whereType<int>()
+            .toSet()
+            .toList()
+          ..sort();
+    final visibleTasks = widget.tasks.where((task) {
+      return (_categoryFilter == null ||
+              task.category?.trim() == _categoryFilter) &&
+          (_colorFilter == null || task.colorValue == _colorFilter);
+    }).toList();
     return ConstrainedBox(
       constraints: const BoxConstraints(maxHeight: 220),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (categories.isNotEmpty)
+          if (categories.isNotEmpty || colors.isNotEmpty)
             SingleChildScrollView(
               scrollDirection: Axis.horizontal,
               child: Row(
                 children: [
-                  for (final category in [null, ...categories])
+                  if (categories.isNotEmpty) ...[
+                    for (final category in [null, ...categories])
+                      Padding(
+                        padding: const EdgeInsets.only(right: 6),
+                        child: ChoiceChip(
+                          label: Text(category ?? 'Semua'),
+                          selected: _categoryFilter == category,
+                          onSelected: (_) =>
+                              setState(() => _categoryFilter = category),
+                          visualDensity: VisualDensity.compact,
+                          labelStyle: const TextStyle(fontSize: 13),
+                        ),
+                      ),
+                  ],
+                  for (final color in colors)
                     Padding(
-                      padding: const EdgeInsets.only(right: 6),
-                      child: ChoiceChip(
-                        label: Text(category ?? 'Semua'),
-                        selected: _categoryFilter == category,
-                        onSelected: (_) =>
-                            setState(() => _categoryFilter = category),
-                        visualDensity: VisualDensity.compact,
-                        labelStyle: const TextStyle(fontSize: 13),
+                      padding: const EdgeInsets.only(right: 4),
+                      child: InkWell(
+                        customBorder: const CircleBorder(),
+                        onTap: () => setState(() {
+                          _colorFilter = _colorFilter == color ? null : color;
+                        }),
+                        child: Container(
+                          width: 40,
+                          height: 40,
+                          alignment: Alignment.center,
+                          child: Container(
+                            width: 22,
+                            height: 22,
+                            decoration: BoxDecoration(
+                              color: Color(color),
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: _colorFilter == color
+                                    ? AppPalette.text
+                                    : AppPalette.stroke,
+                                width: _colorFilter == color ? 3 : 1,
+                              ),
+                            ),
+                          ),
+                        ),
                       ),
                     ),
                 ],
@@ -1320,14 +1521,12 @@ class _BlockTaskListState extends ConsumerState<_BlockTaskList> {
                                 ),
                               ),
                             Expanded(child: content),
-                            Icon(
-                              task.isCompleted
-                                  ? Icons.check_circle_rounded
-                                  : Icons.circle_outlined,
-                              size: 19,
-                              color: task.isCompleted
-                                  ? AppPalette.accent
-                                  : AppPalette.textDim,
+                            IconButton(
+                              tooltip: 'Opsi task',
+                              visualDensity: VisualDensity.compact,
+                              onPressed: () =>
+                                  showTaskDetailSheet(context, task),
+                              icon: const Icon(Icons.more_horiz_rounded),
                             ),
                           ],
                   ),
@@ -1346,10 +1545,12 @@ class _PlannerHeader extends StatelessWidget {
     required this.date,
     required this.onClose,
     required this.onShift,
+    required this.onAudit,
   });
   final DateTime date;
   final VoidCallback onClose;
   final ValueChanged<int> onShift;
+  final VoidCallback onAudit;
 
   @override
   Widget build(BuildContext context) {
@@ -1376,6 +1577,11 @@ class _PlannerHeader extends StatelessWidget {
           ),
         ),
         const Spacer(),
+        IconButton(
+          tooltip: 'Audit tugas',
+          onPressed: onAudit,
+          icon: const Icon(Icons.checklist_rounded),
+        ),
         IconButton(
           tooltip: 'Hari sebelumnya',
           onPressed: () => onShift(-1),

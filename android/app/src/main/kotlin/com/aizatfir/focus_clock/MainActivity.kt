@@ -436,7 +436,7 @@ class MainActivity : FlutterActivity() {
         }
 
         builder.setSmallIcon(R.mipmap.ic_launcher)
-            .setContentTitle("⏱️ $timeStr  •  $title")
+            .setContentTitle("$timeStr  ·  $title")
             .setContentText(details)
             .setOngoing(true)
             .setAutoCancel(false)

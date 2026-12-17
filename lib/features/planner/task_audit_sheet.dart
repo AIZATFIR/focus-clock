@@ -1,0 +1,378 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../core/theme.dart';
+import '../../models/task.dart';
+import '../../providers/providers.dart';
+import '../shell/task_color_picker.dart';
+import '../shell/task_detail_sheet.dart';
+
+class TaskAuditSheet extends ConsumerStatefulWidget {
+  const TaskAuditSheet({super.key});
+
+  @override
+  ConsumerState<TaskAuditSheet> createState() => _TaskAuditSheetState();
+}
+
+class _TaskAuditSheetState extends ConsumerState<TaskAuditSheet> {
+  final _titleController = TextEditingController();
+  final _projectController = TextEditingController();
+  int? _newColor;
+  String? _projectFilter;
+  int? _colorFilter;
+  bool _saving = false;
+
+  @override
+  void dispose() {
+    _titleController.dispose();
+    _projectController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _addTask() async {
+    final title = _titleController.text.trim();
+    if (title.isEmpty || _saving) return;
+    setState(() => _saving = true);
+    final task = Task()
+      ..title = title
+      ..category = _projectController.text.trim().isEmpty
+          ? null
+          : _projectController.text.trim()
+      ..colorValue = _newColor
+      ..createdAt = DateTime.now();
+    try {
+      await ref.read(taskRepoProvider).add(task);
+      _titleController.clear();
+      _projectController.clear();
+      setState(() => _newColor = null);
+      HapticFeedback.lightImpact();
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Task belum tersimpan. Coba lagi.')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  void _schedule(Task task) {
+    if (task.date != null) {
+      ref.read(currentDateProvider.notifier).state = DateTime(
+        task.date!.year,
+        task.date!.month,
+        task.date!.day,
+      );
+    }
+    ref.read(schedulingTaskProvider.notifier).state = task;
+    HapticFeedback.selectionClick();
+    Navigator.of(context).pop();
+  }
+
+  Future<void> _edit(Task task) async {
+    await showTaskDetailSheet(context, task);
+    if (mounted) setState(() {});
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final allTasks = ref.watch(eisenhowerTasksProvider).valueOrNull ?? const [];
+    final tasks = allTasks.where((task) => !task.isCompleted).toList()
+      ..sort((a, b) => a.createdAt.compareTo(b.createdAt));
+    final projects =
+        tasks
+            .map((task) => task.category?.trim())
+            .whereType<String>()
+            .where((project) => project.isNotEmpty)
+            .toSet()
+            .toList()
+          ..sort();
+    final colors =
+        tasks.map((task) => task.colorValue).whereType<int>().toSet().toList()
+          ..sort();
+    final visible = tasks.where((task) {
+      return (_projectFilter == null ||
+              task.category?.trim() == _projectFilter) &&
+          (_colorFilter == null || task.colorValue == _colorFilter);
+    }).toList();
+    final bottom = MediaQuery.viewInsetsOf(context).bottom;
+
+    return SafeArea(
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(20, 18, 20, 16 + bottom),
+        child: SizedBox(
+          height: MediaQuery.sizeOf(context).height * .82,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Audit tugas',
+                      style: Theme.of(context).textTheme.headlineSmall
+                          ?.copyWith(
+                            color: AppPalette.text,
+                            fontWeight: FontWeight.w600,
+                          ),
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Tutup',
+                    onPressed: () => Navigator.of(context).pop(),
+                    icon: const Icon(Icons.close_rounded),
+                  ),
+                ],
+              ),
+              const Text(
+                'Pilih yang berdampak. Jadwalkan yang perlu kamu kerjakan sendiri.',
+                style: TextStyle(color: AppPalette.textDim, fontSize: 15),
+              ),
+              const SizedBox(height: 18),
+              TextField(
+                controller: _titleController,
+                textCapitalization: TextCapitalization.sentences,
+                textInputAction: TextInputAction.next,
+                onSubmitted: (_) => FocusScope.of(context).nextFocus(),
+                style: const TextStyle(fontSize: 19, color: AppPalette.text),
+                decoration: const InputDecoration(
+                  hintText: 'Tindakan',
+                  border: InputBorder.none,
+                  enabledBorder: InputBorder.none,
+                  focusedBorder: InputBorder.none,
+                  filled: false,
+                  contentPadding: EdgeInsets.symmetric(vertical: 8),
+                ),
+              ),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: _projectController,
+                      textCapitalization: TextCapitalization.words,
+                      textInputAction: TextInputAction.done,
+                      onSubmitted: (_) => _addTask(),
+                      style: const TextStyle(
+                        fontSize: 16,
+                        color: AppPalette.text,
+                      ),
+                      decoration: const InputDecoration(
+                        hintText: 'Proyek · opsional',
+                        border: InputBorder.none,
+                        enabledBorder: InputBorder.none,
+                        focusedBorder: InputBorder.none,
+                        filled: false,
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Warna task',
+                    onPressed: () async {
+                      final picked = await showTaskColorPicker(
+                        context,
+                        currentColor: _newColor,
+                      );
+                      if (picked != null && mounted) {
+                        setState(() => _newColor = picked);
+                      }
+                    },
+                    icon: Icon(
+                      Icons.circle,
+                      color: _newColor == null
+                          ? AppPalette.textDim
+                          : Color(_newColor!),
+                    ),
+                  ),
+                  IconButton.filledTonal(
+                    tooltip: 'Tambah task',
+                    onPressed: _saving ? null : _addTask,
+                    icon: const Icon(Icons.add_rounded),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              if (projects.isNotEmpty || colors.isNotEmpty)
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: [
+                      if (projects.isNotEmpty) ...[
+                        _AuditFilterChip(
+                          label: 'Semua proyek',
+                          selected: _projectFilter == null,
+                          onTap: () => setState(() => _projectFilter = null),
+                        ),
+                        for (final project in projects)
+                          _AuditFilterChip(
+                            label: project,
+                            selected: _projectFilter == project,
+                            onTap: () =>
+                                setState(() => _projectFilter = project),
+                          ),
+                      ],
+                      for (final color in colors)
+                        Padding(
+                          padding: const EdgeInsets.only(right: 8),
+                          child: Semantics(
+                            button: true,
+                            label: 'Filter warna task',
+                            child: InkWell(
+                              customBorder: const CircleBorder(),
+                              onTap: () => setState(() {
+                                _colorFilter = _colorFilter == color
+                                    ? null
+                                    : color;
+                              }),
+                              child: Container(
+                                width: 44,
+                                height: 44,
+                                alignment: Alignment.center,
+                                child: Container(
+                                  width: 23,
+                                  height: 23,
+                                  decoration: BoxDecoration(
+                                    color: Color(color),
+                                    shape: BoxShape.circle,
+                                    border: Border.all(
+                                      color: _colorFilter == color
+                                          ? AppPalette.text
+                                          : AppPalette.stroke,
+                                      width: _colorFilter == color ? 3 : 1,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              const SizedBox(height: 8),
+              Expanded(
+                child: visible.isEmpty
+                    ? Center(
+                        child: Text(
+                          tasks.isEmpty
+                              ? 'Belum ada tindakan'
+                              : 'Tidak ada hasil',
+                          style: const TextStyle(
+                            color: AppPalette.textDim,
+                            fontSize: 18,
+                          ),
+                        ),
+                      )
+                    : ListView.separated(
+                        itemCount: visible.length,
+                        separatorBuilder: (_, _) => const SizedBox(height: 4),
+                        itemBuilder: (context, index) {
+                          final task = visible[index];
+                          final unscheduled =
+                              task.startMinute == null ||
+                              task.endMinute == null;
+                          return Material(
+                            color: Colors.transparent,
+                            child: InkWell(
+                              borderRadius: BorderRadius.circular(12),
+                              onTap: () => _edit(task),
+                              onLongPress: () => _edit(task),
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 10,
+                                ),
+                                child: Row(
+                                  children: [
+                                    Container(
+                                      width: 5,
+                                      height: 40,
+                                      decoration: BoxDecoration(
+                                        color: task.colorValue == null
+                                            ? AppPalette.stroke
+                                            : Color(task.colorValue!),
+                                        borderRadius: BorderRadius.circular(3),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 12),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            task.title,
+                                            maxLines: 2,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: const TextStyle(
+                                              color: AppPalette.text,
+                                              fontSize: 18,
+                                            ),
+                                          ),
+                                          if (task.category?.isNotEmpty == true)
+                                            Text(
+                                              task.category!,
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: const TextStyle(
+                                                color: AppPalette.textDim,
+                                                fontSize: 14,
+                                              ),
+                                            ),
+                                        ],
+                                      ),
+                                    ),
+                                    IconButton(
+                                      tooltip: 'Opsi task',
+                                      onPressed: () => _edit(task),
+                                      icon: const Icon(
+                                        Icons.more_horiz_rounded,
+                                      ),
+                                    ),
+                                    if (unscheduled)
+                                      IconButton.filledTonal(
+                                        tooltip: 'Jadwalkan',
+                                        onPressed: () => _schedule(task),
+                                        icon: const Icon(
+                                          Icons.schedule_rounded,
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _AuditFilterChip extends StatelessWidget {
+  const _AuditFilterChip({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(right: 6),
+    child: ChoiceChip(
+      label: Text(label),
+      selected: selected,
+      onSelected: (_) => onTap(),
+      visualDensity: VisualDensity.compact,
+    ),
+  );
+}

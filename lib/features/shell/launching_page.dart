@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme.dart';
 import '../../providers/providers.dart';
+import '../../services/firebase_sync_service.dart';
 import '../../widgets/google_auth_dialog.dart';
 
 class LaunchingPage extends ConsumerStatefulWidget {
@@ -62,22 +63,24 @@ class _LaunchingPageState extends ConsumerState<LaunchingPage> {
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  // Top Row: Google Sync Status
+                  // Optional account connection for cloud sync.
                   Row(
                     mainAxisAlignment: MainAxisAlignment.end,
                     children: [
                       Consumer(
                         builder: (context, ref, child) {
-                          final gcalSigned = ref.watch(gcalSignedInProvider);
+                          final user = ref.watch(authStateChangesProvider).valueOrNull ??
+                              ref.watch(firebaseSyncServiceProvider).currentUser;
+                          final accountConnected = user != null && !user.isAnonymous;
                           return InkWell(
-                            onTap: () => showGoogleAuthDialog(context, ref),
+                            onTap: () => showGoogleAccountDialog(context, ref),
                             borderRadius: BorderRadius.circular(10),
                             child: Container(
                               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                               decoration: BoxDecoration(
-                                color: gcalSigned ? AppPalette.accent.withValues(alpha: 0.15) : AppPalette.card,
+                                color: accountConnected ? AppPalette.accent.withValues(alpha: 0.15) : AppPalette.card,
                                 borderRadius: BorderRadius.circular(10),
-                                border: Border.all(color: gcalSigned ? AppPalette.accent : AppPalette.stroke),
+                                border: Border.all(color: accountConnected ? AppPalette.accent : AppPalette.stroke),
                               ),
                               child: Row(
                                 mainAxisSize: MainAxisSize.min,
@@ -85,11 +88,11 @@ class _LaunchingPageState extends ConsumerState<LaunchingPage> {
                                   const Icon(Icons.sync_rounded, size: 14, color: AppPalette.accent),
                                   const SizedBox(width: 6),
                                   Text(
-                                    gcalSigned ? 'Google Sync: Terhubung' : 'Sinkronkan Akun Google',
+                                    accountConnected ? 'Akun terhubung' : 'Hubungkan akun',
                                     style: TextStyle(
                                       fontSize: 12,
                                       fontWeight: FontWeight.bold,
-                                      color: gcalSigned ? AppPalette.accent : AppPalette.textDim,
+                                      color: accountConnected ? AppPalette.accent : AppPalette.textDim,
                                     ),
                                   ),
                                 ],

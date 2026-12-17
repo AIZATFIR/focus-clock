@@ -16,7 +16,6 @@ import '../models/routine_blueprint.dart';
 import '../models/task.dart';
 import '../services/ai_service.dart';
 import '../services/blueprint_applier_service.dart';
-import '../services/gcal_service.dart';
 import '../services/notification_service.dart';
 import '../services/secure_storage_service.dart';
 
@@ -111,12 +110,6 @@ final tabIndexProvider = StateProvider<int>((_) => 1);
 final weekActivitiesProvider = StreamProvider<List<Activity>>((ref) {
   return ref.watch(activityRepoProvider).watchWeek(DateTime.now());
 });
-
-/// Google Calendar service singleton.
-final gcalServiceProvider = Provider<GCalService>((_) => GCalService());
-
-/// Whether the user is currently signed into GCal (updated after sign-in/out).
-final gcalSignedInProvider = StateProvider<bool>((_) => false);
 
 /// Tasks for Eisenhower Matrix.
 final eisenhowerTasksProvider = StreamProvider<List<Task>>((ref) {
