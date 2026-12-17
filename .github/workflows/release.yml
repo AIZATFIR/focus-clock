@@ -9,7 +9,7 @@ on:
       build_target:
         description: Build every platform or one target
         type: choice
-        options: [all, android, linux, windows, web]
+        options: [all, android, linux, windows, macos, web]
         default: all
         required: true
 
@@ -133,9 +133,29 @@ jobs:
           name: Focus-Clock-Web
           path: Focus-Clock-Web.zip
           if-no-files-found: error
+  build-macos:
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.build_target == 'all' || inputs.build_target == 'macos' }}
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.41.9'
+          channel: 'stable'
+      - run: flutter pub get
+      - name: Build macOS app
+        run: flutter build macos --release
+      - name: Package macOS app
+        run: ditto -c -k --sequesterRsrc --keepParent build/macos/Build/Products/Release/focus_clock.app Focus-Clock-macOS.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Focus-Clock-macOS
+          path: Focus-Clock-macOS.zip
+          if-no-files-found: error
+
   publish-release:
     if: startsWith(github.ref, 'refs/tags/')
-    needs: [build-android, build-linux, build-windows, build-web]
+    needs: [build-android, build-linux, build-windows, build-macos, build-web]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -152,15 +172,17 @@ jobs:
           mv release-assets/Focus-Clock-Android-APK/app-release.apk release-assets/Focus-Clock-Android-APK.apk
           mv release-assets/Focus-Clock-Linux-x64/Focus-Clock-Linux-x64.tar.gz release-assets/Focus-Clock-Linux-x64.tar.gz
           mv release-assets/Focus-Clock-Windows-x64/Focus-Clock-Windows-x64.zip release-assets/Focus-Clock-Windows-x64.zip
+          mv release-assets/Focus-Clock-macOS/Focus-Clock-macOS.zip release-assets/Focus-Clock-macOS.zip
           mv release-assets/Focus-Clock-Web/Focus-Clock-Web.zip release-assets/Focus-Clock-Web.zip
           cd release-assets
-          sha256sum Focus-Clock-Android-APK.apk Focus-Clock-Linux-x64.tar.gz Focus-Clock-Windows-x64.zip Focus-Clock-Web.zip > SHA256SUMS.txt
+          sha256sum Focus-Clock-Android-APK.apk Focus-Clock-Linux-x64.tar.gz Focus-Clock-Windows-x64.zip Focus-Clock-macOS.zip Focus-Clock-Web.zip > SHA256SUMS.txt
           cat > INSTALL.txt <<'EOF'
           Focus Clock owner preview
 
           Android: install Focus-Clock-Android-APK.apk. For upgrades, install over the existing app to retain local data. This APK uses the stable owner-preview signing key; it is not Play Store signed.
           Linux: extract Focus-Clock-Linux-x64.tar.gz and run focus_clock.
           Windows: extract Focus-Clock-Windows-x64.zip and run focus_clock.exe.
+          macOS: extract Focus-Clock-macOS.zip and open focus_clock.app. This preview is ad-hoc signed but not notarized; use Finder's Open command the first time.
           Web: upload Focus-Clock-Web.zip contents to a static HTTPS host.
 
           Verify release files with sha256sum --check SHA256SUMS.txt.
@@ -170,6 +192,7 @@ jobs:
             release-assets/Focus-Clock-Android-APK.apk \
             release-assets/Focus-Clock-Linux-x64.tar.gz \
             release-assets/Focus-Clock-Windows-x64.zip \
+            release-assets/Focus-Clock-macOS.zip \
             release-assets/Focus-Clock-Web.zip \
             release-assets/INSTALL.txt \
             release-assets/SHA256SUMS.txt \

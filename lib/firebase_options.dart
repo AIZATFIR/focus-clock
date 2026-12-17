@@ -65,8 +65,8 @@ class DefaultFirebaseOptions {
   );
 
   static const FirebaseOptions macos = FirebaseOptions(
-    apiKey: 'AIzaSyB7F4Hjqs9K3R2qu1AJ8eobgdW_eXHTlDw',
-    appId: '1:607666586504:ios:0141bd10c4ca3fde58303d',
+    apiKey: 'AIzaSyAmCyzZ8kzda7iSAASFPL-SR5lVRSpLNlQ',
+    appId: '1:607666586504:ios:6dd40f78155156c458303d',
     messagingSenderId: '607666586504',
     projectId: 'rync432',
     storageBucket: 'rync432.firebasestorage.app',
