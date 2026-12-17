@@ -12,6 +12,19 @@ class AppPalette {
   static const stroke = Color(0xFF363340); // Soft Obsidian Border
   static const danger = Color(0xFFE5484D); // Conflict / Destructive
 
+  static Color contentOn(Color background) {
+    const lightInk = Color(0xFFF9F5EB);
+    const darkInk = Color(0xFF171612);
+    double contrast(Color foreground) {
+      final a = foreground.computeLuminance();
+      final b = background.computeLuminance();
+      final lighter = a > b ? a : b;
+      final darker = a > b ? b : a;
+      return (lighter + 0.05) / (darker + 0.05);
+    }
+    return contrast(lightInk) >= contrast(darkInk) ? lightInk : darkInk;
+  }
+
   // Bookpaper Journaling Environment Tokens
   static const bookpaperFieldBg = Color(0xFF2B2933);
   static const bookpaperBorder = Color(0xFF403C4B);

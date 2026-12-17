@@ -191,6 +191,9 @@ final selectedAppModeProvider = StateProvider<String>((ref) => initialAppMode);
 /// Tracks whether the UI is in Planning Mode (Fullscreen Clock)
 final planningModeProvider = StateProvider<bool>((ref) => false);
 
+/// Shows the energy-first day planner from the main clock view.
+final dayPlannerOpenProvider = StateProvider<bool>((ref) => false);
+
 /// Tracks the specific date being planned. Defaults to today.
 final planningDateProvider = StateProvider<DateTime>((ref) => dateOnly(DateTime.now()));
 

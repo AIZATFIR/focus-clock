@@ -11,6 +11,7 @@ import '../../core/time_math.dart';
 import '../../models/activity.dart';
 import '../../providers/providers.dart';
 import '../../widgets/color_swatch_picker.dart';
+import '../../widgets/activity_icon.dart';
 
 enum DetailMode { view, edit, create }
 
@@ -198,10 +199,7 @@ class _DetailSheetState extends ConsumerState<_DetailSheet> {
               children: [
                 if (widget.initial.iconKey != null &&
                     widget.initial.iconKey!.isNotEmpty)
-                  Text(
-                    widget.initial.iconKey!,
-                    style: const TextStyle(fontSize: 20),
-                  )
+                  ActivityIcon(iconKey: widget.initial.iconKey, size: 20)
                 else
                   Container(
                     width: 14,

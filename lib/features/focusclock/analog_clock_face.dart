@@ -312,7 +312,8 @@ class _ClockPainter extends CustomPainter {
       final end = toUiMinute(a.endMinute, a.ampmHalf, is24h: is24hDial);
       _drawArc(canvas, center, taskInner, arcOuter, start, end,
           Color(a.colorValue),
-          label: a.title, icon: a.iconKey);
+          label: a.title,
+          icon: a.iconKey?.startsWith('energy:') == true ? null : a.iconKey);
     }
     
     // Task arcs

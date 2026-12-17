@@ -8,7 +8,7 @@ import '../../../models/activity.dart';
 import '../../../providers/providers.dart';
 import '../../../services/natural_intent_parser.dart';
 import '../../../services/firebase_sync_service.dart';
-import '../../ai_chat/voice_assistant_sheet.dart';
+import '../../../widgets/activity_icon.dart';
 import 'focus_session_view.dart';
 
 class NowNextCard extends ConsumerStatefulWidget {
@@ -87,7 +87,7 @@ class _NowNextCardState extends ConsumerState<NowNextCard> {
         SnackBar(
           content: Row(
             children: [
-              Text(activity.iconKey ?? '🎯', style: const TextStyle(fontSize: 16)),
+              ActivityIcon(iconKey: activity.iconKey, size: 16),
               const SizedBox(width: 8),
               Expanded(
                 child: Text('Jadwal "${activity.title}" (${activity.startMinute ~/ 60}:${(activity.startMinute % 60).toString().padLeft(2, '0')}) ditambahkan.'),
@@ -226,18 +226,7 @@ class _NowNextCardState extends ConsumerState<NowNextCard> {
                   },
                 )
               else
-                IconButton(
-                  icon: const Icon(Icons.mic_rounded, color: AppPalette.accent, size: 22),
-                  tooltip: 'Ucapkan Niat',
-                  onPressed: () {
-                    HapticFeedback.mediumImpact();
-                    showModalBottomSheet(
-                      context: context,
-                      backgroundColor: Colors.transparent,
-                      builder: (_) => const VoiceAssistantSheet(),
-                    );
-                  },
-                ),
+                const SizedBox.shrink(),
               IconButton(
                 icon: Icon(
                   _isExpanded ? Icons.keyboard_arrow_down_rounded : Icons.keyboard_arrow_up_rounded,
@@ -253,6 +242,26 @@ class _NowNextCardState extends ConsumerState<NowNextCard> {
             ],
           ),
 
+          if (currentActivity == null) ...[
+            const SizedBox(height: 12),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton.icon(
+                style: FilledButton.styleFrom(
+                  backgroundColor: AppPalette.accent,
+                  foregroundColor: AppPalette.contentOn(AppPalette.accent),
+                  minimumSize: const Size(0, 50),
+                ),
+                icon: const Icon(Icons.calendar_view_day_rounded, size: 20),
+                label: const Text('Susun hari', style: TextStyle(fontSize: 16)),
+                onPressed: () {
+                  HapticFeedback.selectionClick();
+                  ref.read(dayPlannerOpenProvider.notifier).state = true;
+                },
+              ),
+            ),
+          ],
+
           if (_isExpanded) ...[
             // Row 2: What's Next (Subtle indicator)
             if (nextActivity != null && currentActivity != null) ...[
@@ -262,7 +271,7 @@ class _NowNextCardState extends ConsumerState<NowNextCard> {
                   const Icon(Icons.arrow_forward_rounded, size: 12, color: AppPalette.textDim),
                   const SizedBox(width: 6),
                   Text(
-                    'Berikutnya: ${nextActivity.iconKey ?? ''} ${nextActivity.title} (${formatMinuteOfHalf(nextActivity.startMinute, nextActivity.ampmHalf, is24h: is24h)})',
+                    'Berikutnya: ${nextActivity.title} (${formatMinuteOfHalf(nextActivity.startMinute, nextActivity.ampmHalf, is24h: is24h)})',
                     style: const TextStyle(fontSize: 11, color: AppPalette.textDim, fontWeight: FontWeight.w500),
                   ),
                 ],
@@ -336,7 +345,7 @@ class _NowNextCardState extends ConsumerState<NowNextCard> {
             border: Border.all(color: color.withValues(alpha: 0.4)),
           ),
           alignment: Alignment.center,
-          child: Text(a.iconKey?.isNotEmpty == true ? a.iconKey! : '🎯', style: const TextStyle(fontSize: 18)),
+          child: ActivityIcon(iconKey: a.iconKey, size: 18),
         ),
         const SizedBox(width: 10),
         Expanded(

@@ -10,6 +10,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../../core/theme.dart';
 import '../../../core/time_math.dart';
 import '../../../models/activity.dart';
+import '../../../widgets/activity_icon.dart';
 import '../../../providers/providers.dart';
 import '../../../services/pip_timer_bridge.dart';
 import '../../../services/focus_session_contract.dart';
@@ -410,12 +411,7 @@ class _FocusSessionViewState extends ConsumerState<FocusSessionView>
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(
-                widget.activity.iconKey?.isNotEmpty == true
-                    ? widget.activity.iconKey!
-                    : '🎯',
-                style: const TextStyle(fontSize: 18),
-              ),
+              ActivityIcon(iconKey: widget.activity.iconKey, size: 18),
               const SizedBox(width: 8),
               Text(
                 widget.activity.title,

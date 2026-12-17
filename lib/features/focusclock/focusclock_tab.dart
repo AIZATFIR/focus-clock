@@ -11,6 +11,7 @@ import '../../models/preset.dart';
 import '../../providers/providers.dart';
 import '../activity_detail/activity_detail_sheet.dart';
 import '../ai_chat/storytelling_sheet.dart';
+import '../planner/day_planner_view.dart';
 import '../presets/presets_tab.dart';
 import '../../widgets/command_palette.dart';
 import '../../widgets/hotkeys_modal.dart';
@@ -312,6 +313,7 @@ class _FocusClockTabState extends ConsumerState<FocusClockTab>
 
   @override
   Widget build(BuildContext context) {
+    if (ref.watch(dayPlannerOpenProvider)) return const DayPlannerView();
     final is24hDial = ref.watch(settingsProvider.select((s) => s.valueOrNull?.is24hDial ?? false));
     final is24hTime = ref.watch(settingsProvider.select((s) => s.valueOrNull?.is24hTime ?? false));
     final showCurrentTime = ref.watch(settingsProvider.select((s) => s.valueOrNull?.showCurrentTime ?? true));

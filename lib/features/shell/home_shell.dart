@@ -393,7 +393,11 @@ class _HomeShellState extends ConsumerState<HomeShell>
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) {
           SystemSound.play(SystemSoundType.click);
-          ref.read(selectedAppModeProvider.notifier).state = 'launching';
+          if (ref.read(dayPlannerOpenProvider)) {
+            ref.read(dayPlannerOpenProvider.notifier).state = false;
+          } else {
+            ref.read(selectedAppModeProvider.notifier).state = 'launching';
+          }
         }
       },
       child: Focus(
@@ -403,7 +407,11 @@ class _HomeShellState extends ConsumerState<HomeShell>
           if (event is KeyDownEvent) {
             if (event.logicalKey == LogicalKeyboardKey.escape) {
               SystemSound.play(SystemSoundType.click);
-              ref.read(selectedAppModeProvider.notifier).state = 'launching';
+              if (ref.read(dayPlannerOpenProvider)) {
+                ref.read(dayPlannerOpenProvider.notifier).state = false;
+              } else {
+                ref.read(selectedAppModeProvider.notifier).state = 'launching';
+              }
               return KeyEventResult.handled;
             }
 
