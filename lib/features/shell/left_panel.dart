@@ -1018,7 +1018,11 @@ class _TaskTimelineCard extends StatelessWidget {
                   bottom: 0,
                   width: 4,
                   child: Container(
-                    color: task.isCompleted ? AppPalette.textDim : AppPalette.accent,
+                    color: task.isCompleted
+                        ? AppPalette.textDim
+                        : task.colorValue == null
+                        ? AppPalette.accent
+                        : Color(task.colorValue!),
                   ),
                 ),
 

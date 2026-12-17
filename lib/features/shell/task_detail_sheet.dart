@@ -121,7 +121,7 @@ class _TaskDetailSheetState extends ConsumerState<_TaskDetailSheet> {
               textCapitalization: TextCapitalization.words,
               style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
               decoration: InputDecoration(
-                labelText: 'Kategori · opsional',
+                labelText: 'Proyek · opsional',
                 labelStyle: const TextStyle(color: AppPalette.textDim),
                 filled: true,
                 fillColor: AppPalette.bg,
@@ -185,7 +185,7 @@ class _TaskDetailSheetState extends ConsumerState<_TaskDetailSheet> {
                 if (mounted) setState(() {});
               },
               icon: const Icon(Icons.palette_outlined, size: 18),
-              label: const Text('Warna bebas'),
+              label: const Text('Pilih warna'),
             ),
             if (widget.task.startMinute != null &&
                 widget.task.endMinute != null) ...[
@@ -210,7 +210,7 @@ class _TaskDetailSheetState extends ConsumerState<_TaskDetailSheet> {
 
             // Header Title
             const Text(
-              'Edit Task',
+              'Tindakan',
               style: TextStyle(
                 fontSize: 16,
                 fontWeight: FontWeight.w700,
@@ -225,7 +225,7 @@ class _TaskDetailSheetState extends ConsumerState<_TaskDetailSheet> {
               onChanged: (_) => _saveChanges(),
               style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
               decoration: InputDecoration(
-                labelText: 'Title',
+                labelText: 'Tindakan',
                 labelStyle: const TextStyle(color: AppPalette.textDim),
                 filled: true,
                 fillColor: AppPalette.bg,
@@ -248,7 +248,7 @@ class _TaskDetailSheetState extends ConsumerState<_TaskDetailSheet> {
               onChanged: (_) => _saveChanges(),
               style: const TextStyle(fontSize: 14),
               decoration: InputDecoration(
-                labelText: 'Description',
+                labelText: 'Catatan',
                 labelStyle: const TextStyle(color: AppPalette.textDim),
                 filled: true,
                 fillColor: AppPalette.bg,
@@ -274,7 +274,7 @@ class _TaskDetailSheetState extends ConsumerState<_TaskDetailSheet> {
                 ),
                 const SizedBox(width: 8),
                 Text(
-                  'Subtasks (${list.where((s) => s.isCompleted).length}/${list.length})',
+                  'Langkah kecil (${list.where((s) => s.isCompleted).length}/${list.length})',
                   style: const TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w700,
@@ -289,7 +289,7 @@ class _TaskDetailSheetState extends ConsumerState<_TaskDetailSheet> {
               const Padding(
                 padding: EdgeInsets.symmetric(vertical: 12),
                 child: Text(
-                  'No subtasks yet. Add one below!',
+                  'Belum ada langkah kecil.',
                   style: TextStyle(
                     color: AppPalette.textDim,
                     fontSize: 13,
@@ -353,7 +353,7 @@ class _TaskDetailSheetState extends ConsumerState<_TaskDetailSheet> {
                     onSubmitted: (_) => _addSubtask(),
                     style: const TextStyle(fontSize: 13),
                     decoration: InputDecoration(
-                      hintText: 'Add a subtask...',
+                      hintText: 'Tambah langkah',
                       hintStyle: const TextStyle(color: AppPalette.textDim),
                       filled: true,
                       fillColor: AppPalette.bg,
@@ -396,7 +396,7 @@ class _TaskDetailSheetState extends ConsumerState<_TaskDetailSheet> {
                     size: 20,
                   ),
                   label: const Text(
-                    'Delete Task',
+                    'Hapus',
                     style: TextStyle(color: AppPalette.danger),
                   ),
                 ),
@@ -410,7 +410,7 @@ class _TaskDetailSheetState extends ConsumerState<_TaskDetailSheet> {
                   ),
                   onPressed: () => Navigator.pop(context),
                   child: const Text(
-                    'Done',
+                    'Selesai',
                     style: TextStyle(fontWeight: FontWeight.w600),
                   ),
                 ),

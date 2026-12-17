@@ -22,9 +22,15 @@ class EnergyCategory {
     ),
     EnergyCategory(
       key: 'energy:social',
-      label: 'Social',
+      label: 'Loved ones',
       icon: Icons.people_alt_outlined,
       color: Color(0xFF78A49A),
+    ),
+    EnergyCategory(
+      key: 'energy:habits',
+      label: 'Habits',
+      icon: Icons.repeat_rounded,
+      color: Color(0xFF9D9B72),
     ),
     EnergyCategory(
       key: 'energy:hobby',

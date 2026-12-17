@@ -39,6 +39,8 @@ class _FocusSessionViewState extends ConsumerState<FocusSessionView>
   late AnimationController _pulseCtrl;
   bool _isPaused = false;
   String? _currentTaskTitle;
+  String? _currentTaskCategory;
+  int? _lastTaskMinute;
   bool _isCompleted = false;
   String? _selectedReflection;
 
@@ -105,7 +107,13 @@ class _FocusSessionViewState extends ConsumerState<FocusSessionView>
       timeStr: _formatTimer(_remainingSeconds),
       details: _isPaused
           ? 'Dijeda'
-          : _currentTaskTitle ?? 'Tetap tenang & sadar',
+          : _currentTaskTitle == null
+          ? 'Pilih satu tindakan'
+          : [
+              if (_currentTaskCategory?.isNotEmpty == true)
+                _currentTaskCategory!,
+              _currentTaskTitle!,
+            ].join(' · '),
     );
   }
 
@@ -122,8 +130,15 @@ class _FocusSessionViewState extends ConsumerState<FocusSessionView>
           minute >= task.startMinute! &&
           minute < task.endMinute!;
     }).toList();
-    if (!mounted || current.isEmpty) return;
-    setState(() => _currentTaskTitle = current.first.title);
+    if (!mounted) return;
+    final task = current.isEmpty ? null : current.first;
+    final category = task?.category?.trim();
+    setState(() {
+      _currentTaskTitle = task?.title;
+      _currentTaskCategory = category == null || category.isEmpty
+          ? null
+          : category;
+    });
     _syncNotification();
   }
 
@@ -132,6 +147,11 @@ class _FocusSessionViewState extends ConsumerState<FocusSessionView>
     _persistWebSessionState();
     _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
       if (!_isPaused && !_isCompleted && mounted) {
+        final currentMinute = minuteOfHalf(DateTime.now());
+        if (_lastTaskMinute != currentMinute) {
+          _lastTaskMinute = currentMinute;
+          unawaited(_loadCurrentTask());
+        }
         final secondsLeft = _runningUntil == null
             ? 0
             : _runningUntil!.difference(DateTime.now()).inSeconds;
@@ -450,7 +470,11 @@ class _FocusSessionViewState extends ConsumerState<FocusSessionView>
         if (_currentTaskTitle != null) ...[
           const SizedBox(height: 12),
           Text(
-            _currentTaskTitle!,
+            [
+              if (_currentTaskCategory?.isNotEmpty == true)
+                _currentTaskCategory!,
+              _currentTaskTitle!,
+            ].join(' · '),
             maxLines: 2,
             textAlign: TextAlign.center,
             overflow: TextOverflow.ellipsis,

@@ -101,7 +101,7 @@ class _DayPlannerViewState extends ConsumerState<DayPlannerView> {
                       _start == null) ...[
                     const SizedBox(height: 8),
                     const Text(
-                      'Rencanakan malam atau pagi. Isi blok, lalu mulai Deep work.',
+                      'Rencanakan malam/pagi. Bagi waktu → proyek → tindakan. Besok mulai Deep work.',
                       style: TextStyle(color: AppPalette.textDim, fontSize: 15),
                     ),
                   ],
@@ -215,7 +215,7 @@ class _DayPlannerViewState extends ConsumerState<DayPlannerView> {
                           color: AppPalette.text,
                         ),
                         decoration: const InputDecoration(
-                          hintText: 'Kegiatan',
+                          hintText: 'Tindakan',
                           border: InputBorder.none,
                           enabledBorder: InputBorder.none,
                           focusedBorder: InputBorder.none,
@@ -259,7 +259,7 @@ class _DayPlannerViewState extends ConsumerState<DayPlannerView> {
                                 ? AppPalette.textDim
                                 : Color(_taskColor!),
                           ),
-                          label: Text(_taskCategory ?? 'Kategori · opsional'),
+                          label: Text(_taskCategory ?? 'Proyek · opsional'),
                           style: TextButton.styleFrom(
                             minimumSize: const Size(0, 44),
                             padding: const EdgeInsets.symmetric(horizontal: 8),
@@ -1011,12 +1011,22 @@ class _DayPlannerViewState extends ConsumerState<DayPlannerView> {
 
   Future<void> _chooseTaskCategory() async {
     _taskCategoryController.text = _taskCategory ?? '';
+    final existingTasks = await ref.read(taskRepoProvider).getAll();
+    if (!mounted) return;
+    final projectColors = <String, int?>{};
+    for (final task in existingTasks) {
+      final project = task.category?.trim();
+      if (project != null && project.isNotEmpty) {
+        projectColors.putIfAbsent(project, () => task.colorValue);
+      }
+    }
+    final projects = projectColors.keys.toList()..sort();
     var color = _taskColor;
     final result = await showDialog<(String?, int?)?>(
       context: context,
       builder: (context) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
-          title: const Text('Kategori task'),
+          title: const Text('Proyek'),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -1025,9 +1035,32 @@ class _DayPlannerViewState extends ConsumerState<DayPlannerView> {
                 autofocus: true,
                 textCapitalization: TextCapitalization.words,
                 decoration: const InputDecoration(
-                  hintText: 'Belajar, proyek, admin…',
+                  hintText: 'Nama proyek (opsional)',
                 ),
               ),
+              if (projects.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxHeight: 96),
+                  child: SingleChildScrollView(
+                    child: Wrap(
+                      spacing: 8,
+                      runSpacing: 4,
+                      children: [
+                        for (final project in projects)
+                          ChoiceChip(
+                            label: Text(project),
+                            selected: _taskCategoryController.text == project,
+                            onSelected: (_) => setDialogState(() {
+                              _taskCategoryController.text = project;
+                              color = projectColors[project];
+                            }),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
               const SizedBox(height: 16),
               Wrap(
                 spacing: 10,
@@ -1080,14 +1113,14 @@ class _DayPlannerViewState extends ConsumerState<DayPlannerView> {
                   if (picked != null) setDialogState(() => color = picked);
                 },
                 icon: const Icon(Icons.palette_outlined, size: 18),
-                label: const Text('Warna bebas'),
+                label: const Text('Pilih warna'),
               ),
             ],
           ),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context, ('', null)),
-              child: const Text('Hapus kategori'),
+              child: const Text('Tanpa proyek'),
             ),
             TextButton(
               onPressed: () => Navigator.pop(context),
