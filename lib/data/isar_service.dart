@@ -7,6 +7,7 @@ import '../models/app_settings.dart';
 import '../models/preset.dart';
 import '../models/task.dart';
 import '../core/theme.dart';
+import '../core/preset_symbols.dart';
 
 class IsarService {
   IsarService._(this.isar);
@@ -24,11 +25,7 @@ class IsarService {
     if (kIsWeb) {
       try {
         await Isar.initializeIsarCore(download: true);
-        final isar = await Isar.open(
-          schemas,
-          directory: '',
-          inspector: false,
-        );
+        final isar = await Isar.open(schemas, directory: '', inspector: false);
         await _seed(isar);
         return IsarService._(isar);
       } catch (e) {
@@ -38,11 +35,7 @@ class IsarService {
     }
 
     final dir = await getApplicationDocumentsDirectory();
-    final isar = await Isar.open(
-      schemas,
-      directory: dir.path,
-      inspector: true,
-    );
+    final isar = await Isar.open(schemas, directory: dir.path, inspector: true);
     await _seed(isar);
     return IsarService._(isar);
   }
@@ -53,42 +46,54 @@ class IsarService {
       await isar.writeTxn(() async {
         await isar.presets.putAll([
           Preset()
-            ..name = 'Deepwork'
-            ..colorValue = presetColors[11] // Blue
-            ..iconKey = '💻'
+            ..name = 'Deep Work'
+            ..colorValue = pastelBookColors[2]
+            ..iconKey = 'computer'
             ..createdAt = DateTime.now(),
           Preset()
-            ..name = 'Intentional Rest'
-            ..colorValue = presetColors[15] // Pink
-            ..iconKey = '🧘'
+            ..name = 'Orang terdekat'
+            ..colorValue = pastelBookColors[7]
+            ..iconKey = 'family'
             ..createdAt = DateTime.now(),
           Preset()
-            ..name = 'Social activity'
-            ..colorValue = presetColors[2] // Orange
-            ..iconKey = '🤝'
+            ..name = 'Hobi'
+            ..colorValue = pastelBookColors[6]
+            ..iconKey = 'design'
             ..createdAt = DateTime.now(),
           Preset()
-            ..name = 'Hobbies'
-            ..colorValue = presetColors[14] // Purple
-            ..iconKey = '🎨'
+            ..name = 'Istirahat penuh'
+            ..colorValue = pastelBookColors[4]
+            ..iconKey = 'rest'
             ..createdAt = DateTime.now(),
           Preset()
-            ..name = 'Exercise'
-            ..colorValue = presetColors[7] // Green
-            ..iconKey = '🏃'
+            ..name = 'Olahraga'
+            ..colorValue = pastelBookColors[0]
+            ..iconKey = 'exercise'
             ..createdAt = DateTime.now(),
           Preset()
-            ..name = 'Wind down'
-            ..colorValue = presetColors[13] // Deep Purple
-            ..iconKey = '💆'
+            ..name = 'Kreatif'
+            ..colorValue = pastelBookColors[4]
+            ..iconKey = 'idea'
             ..createdAt = DateTime.now(),
           Preset()
-            ..name = 'Sleep'
-            ..colorValue = presetColors[16] // Brown
-            ..iconKey = '😴'
+            ..name = 'Penutup hari'
+            ..colorValue = pastelBookColors[1]
+            ..iconKey = 'wind_down'
             ..createdAt = DateTime.now(),
         ]);
       });
+    }
+    final presets = await isar.presets.where().findAll();
+    final changed = <Preset>[];
+    for (final preset in presets) {
+      final normalized = PresetSymbols.normalizeLegacyKey(preset.iconKey);
+      if (normalized != preset.iconKey) {
+        preset.iconKey = normalized;
+        changed.add(preset);
+      }
+    }
+    if (changed.isNotEmpty) {
+      await isar.writeTxn(() => isar.presets.putAll(changed));
     }
     final hasSettings = await isar.appSettings.count() > 0;
     if (!hasSettings) {

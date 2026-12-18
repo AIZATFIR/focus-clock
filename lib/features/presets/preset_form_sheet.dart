@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme.dart';
+import '../../core/preset_symbols.dart';
 import '../../models/preset.dart';
 import '../../providers/providers.dart';
 import '../../widgets/color_swatch_picker.dart';
@@ -53,7 +54,7 @@ class _PresetFormState extends ConsumerState<_PresetForm> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            widget.existing == null ? 'New Preset' : 'Edit Preset',
+            widget.existing == null ? 'Kategori baru' : 'Ubah kategori',
             style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
           ),
           const SizedBox(height: 16),
@@ -61,19 +62,19 @@ class _PresetFormState extends ConsumerState<_PresetForm> {
             controller: _nameCtrl,
             autofocus: true,
             decoration: const InputDecoration(
-              labelText: 'Name',
+              labelText: 'Nama',
               border: OutlineInputBorder(),
             ),
           ),
           const SizedBox(height: 16),
-          const Text('Icon', style: TextStyle(color: AppPalette.textDim)),
+          const Text('Ikon', style: TextStyle(color: AppPalette.textDim)),
           const SizedBox(height: 8),
           _IconPicker(
             value: _iconKey,
             onChanged: (v) => setState(() => _iconKey = v),
           ),
           const SizedBox(height: 16),
-          const Text('Color', style: TextStyle(color: AppPalette.textDim)),
+          const Text('Warna', style: TextStyle(color: AppPalette.textDim)),
           const SizedBox(height: 10),
           ColorSwatchPicker(
             value: _color,
@@ -89,7 +90,7 @@ class _PresetFormState extends ConsumerState<_PresetForm> {
                     color: Colors.redAccent,
                   ),
                   label: const Text(
-                    'Delete',
+                    'Hapus',
                     style: TextStyle(color: Colors.redAccent),
                   ),
                   onPressed: () async {
@@ -106,7 +107,7 @@ class _PresetFormState extends ConsumerState<_PresetForm> {
                   foregroundColor: Colors.black,
                 ),
                 onPressed: _save,
-                child: const Text('Save'),
+                child: const Text('Simpan'),
               ),
             ],
           ),
@@ -135,6 +136,7 @@ class _IconPicker extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final normalized = PresetSymbols.normalizeLegacyKey(value);
     return Wrap(
       spacing: 8,
       runSpacing: 8,
@@ -142,94 +144,22 @@ class _IconPicker extends StatelessWidget {
         // "No icon" option
         GestureDetector(
           onTap: () => onChanged(null),
-          child: Container(
-            width: 40,
-            height: 40,
-            decoration: BoxDecoration(
-              border: Border.all(
-                color: value == null ? AppPalette.accent : AppPalette.stroke,
-                width: value == null ? 2 : 1,
-              ),
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: const Icon(Icons.close, size: 16, color: AppPalette.textDim),
+          child: _symbolButton(
+            icon: Icons.block_outlined,
+            selected: value == null,
+            label: 'Tanpa ikon',
           ),
         ),
-        // "Custom emoji" option
-        GestureDetector(
-          onTap: () async {
-            final customEmoji = await showDialog<String>(
-              context: context,
-              builder: (ctx) {
-                final ctrl = TextEditingController();
-                return AlertDialog(
-                  backgroundColor: AppPalette.card,
-                  title: const Text(
-                    'Simbol kustom',
-                    style: TextStyle(fontSize: 16),
-                  ),
-                  content: TextField(
-                    controller: ctrl,
-                    autofocus: true,
-                    maxLength: 2,
-                    decoration: const InputDecoration(
-                      hintText: '',
-                      border: OutlineInputBorder(),
-                    ),
-                  ),
-                  actions: [
-                    TextButton(
-                      onPressed: () => Navigator.pop(ctx),
-                      child: const Text('Cancel'),
-                    ),
-                    FilledButton(
-                      style: FilledButton.styleFrom(
-                        backgroundColor: AppPalette.accent,
-                        foregroundColor: Colors.black,
-                      ),
-                      onPressed: () => Navigator.pop(ctx, ctrl.text.trim()),
-                      child: const Text('OK'),
-                    ),
-                  ],
-                );
-              },
-            );
-            if (customEmoji != null && customEmoji.isNotEmpty) {
-              onChanged(customEmoji);
-            }
-          },
-          child: Container(
-            width: 40,
-            height: 40,
-            decoration: BoxDecoration(
-              border: Border.all(color: AppPalette.stroke, width: 1),
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: const Icon(Icons.add, size: 20, color: AppPalette.textDim),
-          ),
-        ),
-        ...[
-          if (value != null && !presetIcons.contains(value)) value!,
-          ...presetIcons,
-        ].map((icon) {
-          final selected = value == icon;
+        ...PresetSymbols.all.map((symbol) {
+          final selected = normalized == symbol.key;
           return GestureDetector(
-            onTap: () => onChanged(icon),
-            child: Container(
-              width: 40,
-              height: 40,
-              decoration: BoxDecoration(
-                color: selected
-                    ? AppPalette.accent.withValues(alpha: 0.15)
-                    : Colors.transparent,
-                border: Border.all(
-                  color: selected ? AppPalette.accent : AppPalette.stroke,
-                  width: selected ? 2 : 1,
-                ),
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: Center(
-                child: Text(icon, style: const TextStyle(fontSize: 20)),
+            onTap: () => onChanged(symbol.key),
+            child: Tooltip(
+              message: symbol.label,
+              child: _symbolButton(
+                icon: symbol.icon,
+                selected: selected,
+                label: symbol.label,
               ),
             ),
           );
@@ -237,4 +167,27 @@ class _IconPicker extends StatelessWidget {
       ],
     );
   }
+
+  Widget _symbolButton({
+    required IconData icon,
+    required bool selected,
+    required String label,
+  }) => Semantics(
+    button: true,
+    label: label,
+    selected: selected,
+    child: Container(
+      width: 44,
+      height: 44,
+      decoration: BoxDecoration(
+        color: selected ? AppPalette.accent.withValues(alpha: 0.15) : null,
+        border: Border.all(
+          color: selected ? AppPalette.accent : AppPalette.stroke,
+          width: selected ? 2 : 1,
+        ),
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Icon(icon, size: 21, color: AppPalette.text),
+    ),
+  );
 }

@@ -129,7 +129,7 @@ class _WeeklyReviewScreenState extends ConsumerState<WeeklyReviewScreen> {
     final deepWorkMinutes = activities
         .where((a) =>
             a.isCompleted &&
-            (a.title.contains('Deep Work') || a.iconKey == '🎯'))
+            (a.title.contains('Deep Work') || a.iconKey == 'target'))
         .fold<int>(0, (sum, a) => sum + (a.endMinute - a.startMinute));
     final importantDone = activities
         .where((a) => a.importance >= 1 && a.isCompleted)
@@ -410,7 +410,7 @@ class _StatsRow extends StatelessWidget {
     final deepWork = activities
         .where((a) =>
             a.isCompleted &&
-            (a.title.contains('Deep Work') || a.iconKey == '🎯'))
+            (a.title.contains('Deep Work') || a.iconKey == 'target'))
         .fold<int>(0, (s, a) => s + (a.endMinute - a.startMinute));
     final importantDone =
         activities.where((a) => a.importance >= 1 && a.isCompleted).length;

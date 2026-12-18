@@ -14,6 +14,27 @@ class ActivityIcon extends StatelessWidget {
     'target': Icons.track_changes_rounded,
     'focus': Icons.adjust_rounded,
     'computer': Icons.laptop_mac_rounded,
+    'code': Icons.code_rounded,
+    'work': Icons.work_outline_rounded,
+    'call': Icons.call_outlined,
+    'write': Icons.edit_note_rounded,
+    'learn': Icons.school_outlined,
+    'build': Icons.build_outlined,
+    'meet': Icons.groups_outlined,
+    'family': Icons.favorite_border_rounded,
+    'prayer': Icons.self_improvement_rounded,
+    'money': Icons.account_balance_wallet_outlined,
+    'home': Icons.home_outlined,
+    'travel': Icons.directions_walk_rounded,
+    'email': Icons.mail_outline_rounded,
+    'shop': Icons.shopping_bag_outlined,
+    'health': Icons.health_and_safety_outlined,
+    'food': Icons.restaurant_outlined,
+    'design': Icons.draw_outlined,
+    'task': Icons.check_circle_outline_rounded,
+    'wind_down': Icons.nights_stay_outlined,
+    'sleep': Icons.bedtime_outlined,
+    'mic': Icons.mic_none_rounded,
     'book': Icons.menu_book_rounded,
     'running': Icons.directions_run_rounded,
     'art': Icons.palette_outlined,
@@ -24,7 +45,6 @@ class ActivityIcon extends StatelessWidget {
     'launch': Icons.rocket_launch_rounded,
     'idea': Icons.lightbulb_outline_rounded,
     'bolt': Icons.bolt_rounded,
-    'prayer': Icons.mosque_rounded,
     'nature': Icons.spa_outlined,
     'nutrition': Icons.restaurant_menu_rounded,
     'exercise': Icons.directions_run_rounded,
@@ -64,15 +84,6 @@ class ActivityIcon extends StatelessWidget {
         energyCategory.icon,
         size: size,
         color: color ?? energyCategory.color,
-      );
-    }
-    if (key.isNotEmpty && !_icons.containsKey(key)) {
-      return Text(
-        key,
-        maxLines: 1,
-        textAlign: TextAlign.center,
-        textScaler: TextScaler.noScaling,
-        style: TextStyle(fontSize: size, color: color, height: 1),
       );
     }
     return Icon(dataFor(key), size: size, color: color);

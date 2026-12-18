@@ -35,7 +35,7 @@ class SimpleModeView extends ConsumerWidget {
 
     final activity = Activity()
       ..title = '$initialMinutes Min Focused Work'
-      ..iconKey = '🎯'
+      ..iconKey = 'target'
       ..startMinute = dbStart
       ..endMinute = dbEnd
       ..ampmHalf = dbHalf

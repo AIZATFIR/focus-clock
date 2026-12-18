@@ -219,7 +219,7 @@ class VoiceAssistantService {
 
     final activity = Activity()
       ..title = title
-      ..iconKey = '🎙️'
+      ..iconKey = 'mic'
       ..startMinute = dbStart
       ..endMinute = dbEnd
       ..ampmHalf = dbHalf

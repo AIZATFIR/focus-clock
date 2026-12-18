@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../core/theme.dart';
+import '../../core/task_symbols.dart';
 import '../../core/time_math.dart';
 import '../../models/activity.dart';
 import '../../providers/providers.dart';
@@ -71,24 +72,7 @@ class _DetailSheetState extends ConsumerState<_DetailSheet> {
   DateTime? _deadline;
   final _focusNode = FocusNode();
 
-  static const List<String> _availableIcons = [
-    '🎯',
-    '💻',
-    '📖',
-    '🏃',
-    '🎨',
-    '🎵',
-    '✍️',
-    '🧠',
-    '☕',
-    '🧘',
-    '🔥',
-    '🚀',
-    '💡',
-    '📌',
-    '⚡',
-    '🏋️',
-  ];
+  static const _availableIcons = TaskSymbols.all;
 
   @override
   void initState() {
@@ -115,7 +99,9 @@ class _DetailSheetState extends ConsumerState<_DetailSheet> {
     _startDt = toDateTime(a.date, a.ampmHalf, a.startMinute);
     _endDt = toDateTime(a.date, a.ampmHalf, a.endMinute);
     _color = a.colorValue;
-    _iconKey = (a.iconKey != null && a.iconKey!.isNotEmpty) ? a.iconKey! : '🎯';
+    _iconKey = (a.iconKey != null && a.iconKey!.isNotEmpty)
+        ? a.iconKey!
+        : 'target';
     _recurrence = a.recurrence;
     _recurrenceEndDate = a.recurrenceEndDate;
     _importance = a.importance;
@@ -648,7 +634,7 @@ class _DetailSheetState extends ConsumerState<_DetailSheet> {
               ],
               const SizedBox(height: 12),
               const Text(
-                'Icon',
+                'Ikon',
                 style: TextStyle(
                   color: AppPalette.textDim,
                   fontSize: 13,
@@ -659,13 +645,13 @@ class _DetailSheetState extends ConsumerState<_DetailSheet> {
               SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
                 child: Row(
-                  children: _availableIcons.map((emoji) {
-                    final isSelected = _iconKey == emoji;
+                  children: _availableIcons.map((symbol) {
+                    final isSelected = _iconKey == symbol.key;
                     return GestureDetector(
                       onTap: () {
                         SystemSound.play(SystemSoundType.click);
                         HapticFeedback.selectionClick();
-                        setState(() => _iconKey = emoji);
+                        setState(() => _iconKey = symbol.key);
                       },
                       child: Container(
                         margin: const EdgeInsets.only(right: 8),
@@ -685,10 +671,7 @@ class _DetailSheetState extends ConsumerState<_DetailSheet> {
                             width: isSelected ? 2 : 1,
                           ),
                         ),
-                        child: Text(
-                          emoji,
-                          style: const TextStyle(fontSize: 20),
-                        ),
+                        child: Icon(symbol.icon, size: 20),
                       ),
                     );
                   }).toList(),

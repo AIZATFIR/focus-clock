@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/gestures.dart';
 
 import '../../core/theme.dart';
+import '../../core/preset_symbols.dart';
 import '../../core/time_math.dart';
 import '../../models/activity.dart';
 import '../../models/preset.dart';
@@ -101,8 +102,10 @@ class _PresetPickerSheetState extends ConsumerState<_PresetPickerSheet> {
                   final idx = entry.key;
                   final p = entry.value;
                   final color = Color(p.colorValue);
-                  final hasIcon =
-                      p.iconKey != null && p.iconKey!.isNotEmpty;
+                  final symbol = PresetSymbols.fromKey(
+                    PresetSymbols.normalizeLegacyKey(p.iconKey),
+                  );
+                  final hasIcon = symbol != null;
                   return GestureDetector(
                     onTap: () => Navigator.pop(context, p),
                     child: Container(
@@ -137,8 +140,7 @@ class _PresetPickerSheetState extends ConsumerState<_PresetPickerSheet> {
                               ),
                             ),
                           if (hasIcon) ...[
-                            Text(p.iconKey!,
-                                style: const TextStyle(fontSize: 18)),
+                            Icon(symbol.icon, size: 20, color: color),
                             const SizedBox(width: 8),
                           ] else ...[
                             Container(

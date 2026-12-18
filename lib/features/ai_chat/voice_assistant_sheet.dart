@@ -183,7 +183,8 @@ class _VoiceAssistantSheetState extends ConsumerState<VoiceAssistantSheet>
             spacing: 8,
             children: [
               ActionChip(
-                label: const Text('⏱️ Timer 15m', style: TextStyle(fontSize: 11)),
+                avatar: const Icon(Icons.timer_outlined, size: 16),
+                label: const Text('Timer 15 menit', style: TextStyle(fontSize: 11)),
                 onPressed: () => _submitVoiceCommand('Timer 15 menit'),
               ),
               ActionChip(

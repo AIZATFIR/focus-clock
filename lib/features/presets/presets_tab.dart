@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme.dart';
+import '../../core/preset_symbols.dart';
+import '../../core/task_symbols.dart';
 import '../../core/time_math.dart';
 import '../../models/activity.dart';
 import '../../models/preset.dart';
@@ -327,7 +329,10 @@ class _PresetCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final color = Color(preset.colorValue);
-    final hasIcon = preset.iconKey != null && preset.iconKey!.isNotEmpty;
+    final symbol = PresetSymbols.fromKey(
+      PresetSymbols.normalizeLegacyKey(preset.iconKey),
+    );
+    final hasIcon = symbol != null;
 
     return LongPressDraggable<Preset>(
       data: preset,
@@ -347,7 +352,7 @@ class _PresetCard extends ConsumerWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               if (hasIcon) ...[
-                Text(preset.iconKey!, style: const TextStyle(fontSize: 18)),
+                Icon(symbol.icon, size: 20, color: Colors.black87),
                 const SizedBox(width: 8),
               ],
               Text(
@@ -359,16 +364,16 @@ class _PresetCard extends ConsumerWidget {
           ),
         ),
       ),
-      childWhenDragging: Opacity(opacity: 0.4, child: _row(color, hasIcon)),
+      childWhenDragging: Opacity(opacity: 0.4, child: _row(color, symbol)),
       child: InkWell(
         onTap: () => showPresetFormSheet(context, existing: preset),
         borderRadius: BorderRadius.circular(12),
-        child: _row(color, hasIcon),
+        child: _row(color, symbol),
       ),
     );
   }
 
-  Widget _row(Color color, bool hasIcon) => Container(
+  Widget _row(Color color, TaskSymbol? symbol) => Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         decoration: BoxDecoration(
           color: AppPalette.card,
@@ -376,8 +381,8 @@ class _PresetCard extends ConsumerWidget {
         ),
         child: Row(
           children: [
-            if (hasIcon)
-              Text(preset.iconKey!, style: const TextStyle(fontSize: 22))
+            if (symbol != null)
+              Icon(symbol.icon, size: 22, color: color)
             else
               Container(
                 width: 18,
