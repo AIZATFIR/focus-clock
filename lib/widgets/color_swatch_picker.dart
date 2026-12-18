@@ -29,9 +29,9 @@ class _ColorSwatchPickerState extends State<ColorSwatchPicker> {
       children: [
         Row(
           children: [
-            _tabButton(0, '📖 Pastel Book (Ramah Mata)'),
+            _tabButton(0, 'Buku kertas'),
             const SizedBox(width: 8),
-            _tabButton(1, '✨ Classic Vibrant'),
+            _tabButton(1, 'Klasik'),
           ],
         ),
         const SizedBox(height: 10),

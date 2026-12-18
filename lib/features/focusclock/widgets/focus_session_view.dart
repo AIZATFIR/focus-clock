@@ -798,9 +798,9 @@ class _FocusSessionViewState extends ConsumerState<FocusSessionView>
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceEvenly,
             children: [
-              _reflectionOption('🌿 Tenang & Lancar', 'smooth'),
-              _reflectionOption('⚡ Sangat Fokus', 'deep'),
-              _reflectionOption('💨 Terdistraksi', 'distracted'),
+              _reflectionOption('Tenang & lancar', 'smooth'),
+              _reflectionOption('Sangat fokus', 'deep'),
+              _reflectionOption('Terdistraksi', 'distracted'),
             ],
           ),
 

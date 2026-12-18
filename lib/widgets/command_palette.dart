@@ -227,7 +227,7 @@ class _CommandPaletteModalState extends ConsumerState<CommandPaletteModal> {
                 style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
                 onChanged: (_) => setState(() => _selectedIndex = 0),
                 decoration: InputDecoration(
-                  hintText: 'Ketik perintah atau cari senjata (Ctrl+K)...',
+                  hintText: 'Cari',
                   hintStyle: const TextStyle(color: AppPalette.textDim, fontSize: 14),
                   prefixIcon: const Icon(Icons.search_rounded, color: AppPalette.accent),
                   suffixIcon: Container(

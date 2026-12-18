@@ -173,7 +173,7 @@ class _IconPicker extends StatelessWidget {
                     autofocus: true,
                     maxLength: 2,
                     decoration: const InputDecoration(
-                      hintText: '😀',
+                      hintText: '',
                       border: OutlineInputBorder(),
                     ),
                   ),

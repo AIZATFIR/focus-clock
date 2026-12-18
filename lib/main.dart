@@ -119,14 +119,14 @@ class _FocusClockDesktopWrapperState
       if (hasActive) ...[
         MenuItem(
           key: 'status',
-          label: '📍 BERLANGSUNG: $title',
+          label: 'Berlangsung: $title',
           disabled: true,
         ),
-        MenuItem(key: 'stop_timer', label: '⏹️ Stop / Selesai Sesi Ini'),
-        MenuItem(key: 'reschedule_15', label: '⏩ Reschedule (+15 Menit)'),
+        MenuItem(key: 'stop_timer', label: 'Stop / Selesai sesi'),
+        MenuItem(key: 'reschedule_15', label: 'Tambah 15 menit'),
         MenuItem.separator(),
       ] else ...[
-        MenuItem(key: 'start_25m', label: '⚡ Mulai Fokus 25m Sekarang'),
+        MenuItem(key: 'start_25m', label: 'Mulai fokus 25 menit'),
         MenuItem.separator(),
       ],
       MenuItem(key: 'show_window', label: 'Tampilkan Focus Clock'),

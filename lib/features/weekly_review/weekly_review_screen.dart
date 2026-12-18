@@ -54,7 +54,7 @@ class _WeeklyReviewScreenState extends ConsumerState<WeeklyReviewScreen> {
                     final activities = async.valueOrNull!;
                     final stats = _computeStats(activities);
                     final rate = stats.total > 0 ? (stats.done / stats.total * 100).toStringAsFixed(0) : '0';
-                    final summary = '''📊 FOCUS CLOCK - RINGKASAN MINGGU INI
+                    final summary = '''FOCUS CLOCK - RINGKASAN MINGGU INI
 • Aktivitas Selesai: ${stats.done}/${stats.total} ($rate%)
 • Waktu Deep Work: ${stats.deepWorkMinutes ~/ 60}j ${stats.deepWorkMinutes % 60}m
 • Tugas Penting: ${stats.importantDone}/${stats.importantTotal}''';
@@ -63,7 +63,7 @@ class _WeeklyReviewScreenState extends ConsumerState<WeeklyReviewScreen> {
                     HapticFeedback.lightImpact();
                     ScaffoldMessenger.of(context).showSnackBar(
                       const SnackBar(
-                        content: Text('✅ Ringkasan mingguan berhasil disalin ke clipboard!'),
+                        content: Text('Ringkasan mingguan disalin.'),
                         duration: Duration(seconds: 2),
                       ),
                     );
@@ -71,7 +71,7 @@ class _WeeklyReviewScreenState extends ConsumerState<WeeklyReviewScreen> {
           ),
           IconButton(
             tooltip: 'AI Consultation',
-            icon: const Text('✨', style: TextStyle(fontSize: 18)),
+            icon: const Icon(Icons.auto_awesome_outlined, size: 18),
             onPressed: async.valueOrNull == null || _aiLoading
                 ? null
                 : () => _requestAiReview(async.valueOrNull!),
@@ -106,7 +106,7 @@ class _WeeklyReviewScreenState extends ConsumerState<WeeklyReviewScreen> {
       setState(() => _aiReview = reply);
       _scrollToAiCard();
     } catch (e) {
-      setState(() => _aiReview = '❌ Error: $e');
+      setState(() => _aiReview = 'Gagal membuat ringkasan: $e');
     } finally {
       if (mounted) setState(() => _aiLoading = false);
     }
@@ -129,7 +129,7 @@ class _WeeklyReviewScreenState extends ConsumerState<WeeklyReviewScreen> {
     final deepWorkMinutes = activities
         .where((a) =>
             a.isCompleted &&
-            (a.title.contains('Deep Work') || a.title.contains('🎯')))
+            (a.title.contains('Deep Work') || a.iconKey == '🎯'))
         .fold<int>(0, (sum, a) => sum + (a.endMinute - a.startMinute));
     final importantDone = activities
         .where((a) => a.importance >= 1 && a.isCompleted)
@@ -266,9 +266,10 @@ class _Body extends StatelessWidget {
           Center(
             child: Column(
               children: [
-                const Text('✨', style: TextStyle(fontSize: 32)),
+                const Icon(Icons.auto_awesome_outlined, size: 32,
+                    color: AppPalette.accent),
                 const SizedBox(height: 8),
-                const Text('Tap ✨ above for AI review',
+                const Text('Pilih ringkasan AI untuk mulai.',
                     style: TextStyle(
                         color: AppPalette.textDim, fontSize: 13)),
               ],
@@ -409,7 +410,7 @@ class _StatsRow extends StatelessWidget {
     final deepWork = activities
         .where((a) =>
             a.isCompleted &&
-            (a.title.contains('Deep Work') || a.title.contains('🎯')))
+            (a.title.contains('Deep Work') || a.iconKey == '🎯'))
         .fold<int>(0, (s, a) => s + (a.endMinute - a.startMinute));
     final importantDone =
         activities.where((a) => a.importance >= 1 && a.isCompleted).length;
@@ -419,13 +420,13 @@ class _StatsRow extends StatelessWidget {
     return Row(
       children: [
         _StatChip(
-          icon: '🎯',
+          icon: 'Deep work',
           label: 'Deep Work',
           value: '${deepWork ~/ 60}h ${deepWork % 60}m',
         ),
         const SizedBox(width: 8),
         _StatChip(
-          icon: '⭐',
+          icon: 'Penting',
           label: 'Important',
           value: '$importantDone/$importantTotal',
         ),
@@ -454,7 +455,7 @@ class _StatChip extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('$icon $label',
+            Text(label,
                 style: const TextStyle(
                     fontSize: 11, color: AppPalette.textDim)),
             const SizedBox(height: 4),
@@ -488,7 +489,8 @@ class _AiReviewCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(children: [
-            const Text('✨ ', style: TextStyle(fontSize: 16)),
+            const Icon(Icons.auto_awesome_outlined,
+                size: 16, color: AppPalette.accent),
             const Text('AI Weekly Review',
                 style: TextStyle(
                     fontSize: 14, fontWeight: FontWeight.w600)),

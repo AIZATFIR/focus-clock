@@ -312,7 +312,7 @@ class _ApplyBlueprintDialogState extends ConsumerState<ApplyBlueprintDialog> {
           SnackBar(
             backgroundColor: const Color(0xFF10B981),
             content: Text(
-              '🎉 Berhasil menerapkan $count blok dari "${widget.blueprint.name}" ke jam!',
+              '$count blok ditambahkan ke jadwal.',
               style: const TextStyle(
                 color: Colors.white,
                 fontWeight: FontWeight.w600,

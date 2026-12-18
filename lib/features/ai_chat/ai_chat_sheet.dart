@@ -124,7 +124,7 @@ class _AiChatPanelState extends ConsumerState<AiChatPanel> {
     await showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('🌅 Fitrah Blueprint'),
+        title: const Text('Rencana harian'),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -175,8 +175,8 @@ class _AiChatPanelState extends ConsumerState<AiChatPanel> {
             TextField(
               controller: goalCtrl,
               decoration: const InputDecoration(
-                labelText: 'Target/Tugas (pisahkan dengan koma)',
-                hintText: 'misal: Belajar Matematika, Koding, Olahraga',
+                labelText: 'Tujuan / tugas · pisahkan koma',
+                hintText: '',
                 border: OutlineInputBorder(),
               ),
             ),
@@ -643,19 +643,9 @@ class _EmptyState extends StatelessWidget {
             ),
             const SizedBox(height: 8),
             const Text(
-              'Ceritakan dengan bahasamu sendiri. Kita cari langkah nyata yang cocok untuk hari ini.',
+              'Ceritakan. Kita cari satu langkah untuk hari ini.',
               textAlign: TextAlign.center,
               style: TextStyle(color: AppPalette.textDim, fontSize: 13),
-            ),
-            const SizedBox(height: 16),
-            const Text(
-              'Contoh: “Aku ingin menang LKS nasional IT Software Solution.”',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: AppPalette.accent,
-                fontSize: 13,
-                fontStyle: FontStyle.italic,
-              ),
             ),
           ],
         ),

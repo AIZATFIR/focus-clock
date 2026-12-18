@@ -41,7 +41,9 @@ class _NowNextCardState extends ConsumerState<NowNextCard> {
       ),
       builder: (_) => _GoalEditorSheet(initialGoal: currentGoal),
     );
-    if (goal == null || !mounted) return;
+    if (goal == null || !mounted) {
+      return;
+    }
 
     try {
       final repo = ref.read(settingsRepoProvider);
@@ -49,7 +51,9 @@ class _NowNextCardState extends ConsumerState<NowNextCard> {
       settings.focusGoal = goal.trim();
       await repo.update(settings);
     } catch (_) {
-      if (!mounted) return;
+      if (!mounted) {
+        return;
+      }
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Tujuan belum tersimpan. Coba lagi.')),
       );
@@ -100,15 +104,6 @@ class _NowNextCardState extends ConsumerState<NowNextCard> {
   Widget build(BuildContext context) {
     final is24h = ref.watch(settingsProvider.select((s) => s.valueOrNull?.is24hTime ?? false));
     final focusGoal = ref.watch(settingsProvider.select((s) => s.valueOrNull?.focusGoal ?? ''));
-    final goalStepCount = focusGoal.isEmpty
-        ? 0
-        : widget.activities
-              .where((activity) => activity.focusGoalLink == focusGoal)
-              .map((activity) => activity.groupId == null
-                  ? 'activity:${activity.id}'
-                  : 'group:${activity.groupId}')
-              .toSet()
-              .length;
     final half = halfOfNow(widget.now);
     final nowMinOfHalf = minuteOfHalf(widget.now);
     final isToday = dateOnly(widget.date) == dateOnly(widget.now);
@@ -149,7 +144,6 @@ class _NowNextCardState extends ConsumerState<NowNextCard> {
       decoration: BoxDecoration(
         color: AppPalette.card.withValues(alpha: 0.92),
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: AppPalette.stroke.withValues(alpha: 0.7)),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.25),
@@ -164,11 +158,8 @@ class _NowNextCardState extends ConsumerState<NowNextCard> {
         children: [
           _GoalCue(
             goal: focusGoal,
-            stepCount: goalStepCount,
             onEdit: () => _editGoal(focusGoal),
           ),
-          const SizedBox(height: 10),
-          const Divider(height: 1, color: AppPalette.stroke),
           const SizedBox(height: 10),
 
           // Row 1: Current Focus & Next Item
@@ -265,9 +256,13 @@ class _NowNextCardState extends ConsumerState<NowNextCard> {
                 children: [
                   const Icon(Icons.arrow_forward_rounded, size: 12, color: AppPalette.textDim),
                   const SizedBox(width: 6),
-                  Text(
-                    'Berikutnya: ${nextActivity.title} (${formatMinuteOfHalf(nextActivity.startMinute, nextActivity.ampmHalf, is24h: is24h)})',
-                    style: const TextStyle(fontSize: 11, color: AppPalette.textDim, fontWeight: FontWeight.w500),
+                  Expanded(
+                    child: Text(
+                      'Berikutnya: ${nextActivity.title} (${formatMinuteOfHalf(nextActivity.startMinute, nextActivity.ampmHalf, is24h: is24h)})',
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 14, color: AppPalette.textDim, fontWeight: FontWeight.w500),
+                    ),
                   ),
                 ],
               ),
@@ -284,11 +279,10 @@ class _NowNextCardState extends ConsumerState<NowNextCard> {
                   child: TextField(
                     controller: _intentCtrl,
                     focusNode: _focusNode,
-                    style: const TextStyle(fontSize: 13, color: AppPalette.text),
+                    style: const TextStyle(fontSize: 16, color: AppPalette.text),
                     onSubmitted: _submitIntent,
                     decoration: InputDecoration(
-                      hintText: 'Tulis niat (misal: "Belajar coding 1 jam jam 8 malam")',
-                      hintStyle: const TextStyle(fontSize: 12, color: AppPalette.textDim),
+                      hintText: '',
                       isDense: true,
                       contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                       filled: true,
@@ -352,12 +346,12 @@ class _NowNextCardState extends ConsumerState<NowNextCard> {
                 a.title,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: AppPalette.text),
+                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600, color: AppPalette.text),
               ),
               const SizedBox(height: 2),
               Text(
-                '${isGoalStep ? 'Langkah tujuan • ' : ''}Fokus Sekarang • ${remainingMins}m tersisa',
-                style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: color),
+                '${isGoalStep ? 'Tujuan · ' : ''}$remainingMins m tersisa',
+                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w500, color: color),
               ),
             ],
           ),
@@ -391,7 +385,7 @@ class _NowNextCardState extends ConsumerState<NowNextCard> {
             children: [
               const Text(
                 'Jadwal hari ini',
-                style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: AppPalette.text),
+                style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: AppPalette.text),
               ),
               const SizedBox(height: 2),
               Text(
@@ -400,7 +394,7 @@ class _NowNextCardState extends ConsumerState<NowNextCard> {
                     : '${isGoalStep ? 'Tujuan • ' : 'Berikutnya: '}${next.title}',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 11, color: AppPalette.textDim),
+                style: const TextStyle(fontSize: 15, color: AppPalette.textDim),
               ),
             ],
           ),
@@ -414,12 +408,10 @@ class _NowNextCardState extends ConsumerState<NowNextCard> {
 class _GoalCue extends StatelessWidget {
   const _GoalCue({
     required this.goal,
-    required this.stepCount,
     required this.onEdit,
   });
 
   final String goal;
-  final int stepCount;
   final VoidCallback onEdit;
 
   @override
@@ -427,7 +419,7 @@ class _GoalCue extends StatelessWidget {
     final hasGoal = goal.isNotEmpty;
     return Semantics(
       button: true,
-      label: hasGoal ? 'Edit tujuan utama: $goal' : 'Tambah tujuan utama',
+      label: hasGoal ? 'Edit tujuan: $goal' : 'Tambah tujuan',
       child: InkWell(
         onTap: onEdit,
         borderRadius: BorderRadius.circular(12),
@@ -441,12 +433,11 @@ class _GoalCue extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
-                      'TUJUAN UTAMA',
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: 0.7,
+                    Text(
+                      hasGoal ? 'Tujuan' : 'Tambah tujuan',
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w500,
                         color: AppPalette.textDim,
                       ),
                     ),
@@ -457,23 +448,11 @@ class _GoalCue extends StatelessWidget {
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
-                          fontSize: 15,
+                          fontSize: 19,
                           fontWeight: FontWeight.w600,
                           color: AppPalette.text,
                         ),
                       ),
-                    if (hasGoal) ...[
-                      const SizedBox(height: 3),
-                      Text(
-                        stepCount == 0
-                            ? 'Belum ada langkah terhubung di jadwal ini'
-                            : '$stepCount langkah terhubung di jadwal ini',
-                        style: const TextStyle(
-                          fontSize: 11,
-                          color: AppPalette.textDim,
-                        ),
-                      ),
-                    ],
                   ],
                 ),
               ),
@@ -521,22 +500,25 @@ class _GoalEditorSheetState extends State<_GoalEditorSheet> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('Tujuan utama', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: AppPalette.text)),
-            const SizedBox(height: 6),
-            const Text('Satu kalimat yang ingin tetap kamu ingat.', style: TextStyle(fontSize: 14, color: AppPalette.textDim)),
-            const SizedBox(height: 16),
+            const Text('Tujuan', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w600, color: AppPalette.text)),
+            const SizedBox(height: 12),
             TextField(
               controller: _controller,
               autofocus: true,
               maxLength: 100,
+              maxLines: 2,
+              buildCounter: (_, {required currentLength, required isFocused, maxLength}) => null,
               textCapitalization: TextCapitalization.sentences,
               textInputAction: TextInputAction.done,
               onSubmitted: (_) => Navigator.pop(context, _controller.text.trim()),
               decoration: const InputDecoration(
-                labelText: 'Tujuan',
-                hintText: 'Contoh: Fokus LKS',
-                border: OutlineInputBorder(),
+                border: InputBorder.none,
+                enabledBorder: InputBorder.none,
+                focusedBorder: InputBorder.none,
+                filled: false,
+                contentPadding: EdgeInsets.symmetric(vertical: 12),
               ),
+              style: const TextStyle(fontSize: 20, color: AppPalette.text),
             ),
             const SizedBox(height: 8),
             Row(

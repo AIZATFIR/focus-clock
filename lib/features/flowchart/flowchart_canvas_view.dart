@@ -11,7 +11,7 @@ class FlowchartNode {
     required this.position,
     this.durationMinutes = 30,
     this.color = const Color(0xFFE6B800),
-    this.icon = '🎯',
+    this.icon = '',
     this.isCompleted = false,
   });
 
@@ -42,21 +42,21 @@ final flowchartNodesProvider = StateProvider<List<FlowchartNode>>((ref) {
   return [
     FlowchartNode(
       id: 'node-1',
-      title: '🎯 Deep Work Sesi 1',
+      title: 'Deep work',
       position: const Offset(150, 200),
       durationMinutes: 45,
       color: const Color(0xFFE6B800),
     ),
     FlowchartNode(
       id: 'node-2',
-      title: '☕ Istirahat & Kopi',
+      title: 'Istirahat',
       position: const Offset(420, 200),
       durationMinutes: 15,
       color: const Color(0xFF4EAA86),
     ),
     FlowchartNode(
       id: 'node-3',
-      title: '💻 Review & Refactor Kode',
+      title: 'Review dan refactor kode',
       position: const Offset(420, 360),
       durationMinutes: 60,
       color: const Color(0xFF8C9EFF),
@@ -290,7 +290,7 @@ class _FlowchartCanvasViewState extends ConsumerState<FlowchartCanvasView> {
                   border: Border.all(color: AppPalette.stroke.withValues(alpha: 0.4)),
                 ),
                 child: const Text(
-                  '💡 Double-tap canvas untuk tambah node • Drag node untuk geser • Tap titik kanan untuk hubungkan',
+                  'Ketuk dua kali untuk tambah. Geser untuk pindah. Ketuk titik untuk menghubungkan.',
                   style: TextStyle(fontSize: 11, color: AppPalette.textDim, fontWeight: FontWeight.w500),
                 ),
               ),

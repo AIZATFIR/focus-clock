@@ -448,7 +448,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               const Divider(),
               const _Section(title: 'Eye-Friendly Palette'),
               RadioListTile(
-                title: const Text('📖 Full Book / Journal Paper'),
+                title: const Text('Kertas buku'),
                 subtitle: const Text('Vintage warm paper & ink aesthetic (Anti-Glare & Ultra Eye-Friendly)'),
                 value: 'full_book',
                 groupValue: _themePalette ?? 'executive',
@@ -518,7 +518,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 const Divider(),
                 const _Section(title: 'Clock Face Theme'),
                 RadioListTile<int>(
-                  title: const Text('📖 Pastel Book (Parchment & Inked Serif)'),
+                  title: const Text('Buku pastel'),
                   subtitle: const Text('Calming muted pastel tones, zero glare, ultra lightweight'),
                   value: 7,
                   groupValue: curClockFaceTheme,
@@ -1120,7 +1120,7 @@ class _AiConfigTileState extends State<_AiConfigTile> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      '🔗 ${_apiKeyGuides[_selectedPreset]!.$1}',
+                      _apiKeyGuides[_selectedPreset]!.$1,
                       style: const TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w600,
@@ -1202,7 +1202,7 @@ class _AiConfigTileState extends State<_AiConfigTile> {
             const Text('Model',
                 style: TextStyle(fontSize: 13, color: AppPalette.textDim)),
             const Spacer(),
-            const Text('💡 Google AI = gratis · Groq = tercepat',
+            const Text('Google AI gratis · Groq cepat',
                 style: TextStyle(fontSize: 11, color: AppPalette.textDim)),
           ]),
           const SizedBox(height: 4),

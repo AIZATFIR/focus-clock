@@ -1083,7 +1083,7 @@ PANGGILAN TOOL AUTOMATION:
     final blocks = <Map<String, dynamic>>[];
 
     blocks.add({
-      'title': '🌅 Routine Pagi (Aura Briefing)',
+      'title': 'Rutinitas pagi',
       'start_hour': wakeH,
       'start_minute': 0,
       'duration_minutes': 30,
@@ -1099,7 +1099,7 @@ PANGGILAN TOOL AUTOMATION:
       if (cursor + dwDur > sleepH * 60 - 120) break;
 
       blocks.add({
-        'title': '🎯 Deep Work: ${goalLabels[i]}',
+        'title': 'Deep work: ${goalLabels[i]}',
         'start_hour': cursor ~/ 60,
         'start_minute': cursor % 60,
         'duration_minutes': dwDur,
@@ -1109,7 +1109,7 @@ PANGGILAN TOOL AUTOMATION:
       cursor += dwDur;
 
       blocks.add({
-        'title': '🧠 Intentional Rest (Bengong Sehat)',
+        'title': 'Istirahat tanpa layar',
         'start_hour': cursor ~/ 60,
         'start_minute': cursor % 60,
         'duration_minutes': 20,
@@ -1121,7 +1121,7 @@ PANGGILAN TOOL AUTOMATION:
 
       if (i == 0 && cursor ~/ 60 >= 11) {
         blocks.add({
-          'title': '🍱 Makan Siang + Active Rest',
+          'title': 'Makan siang dan istirahat',
           'start_hour': cursor ~/ 60,
           'start_minute': cursor % 60,
           'duration_minutes': 90,
@@ -1135,7 +1135,7 @@ PANGGILAN TOOL AUTOMATION:
     final windDownStart = sleepH * 60 - 60;
     if (windDownStart > cursor) {
       blocks.add({
-        'title': '📓 Wind Down & Refleksi bersama Aura',
+        'title': 'Jurnal dan refleksi',
         'start_hour': windDownStart ~/ 60,
         'start_minute': windDownStart % 60,
         'duration_minutes': 45,
@@ -1145,7 +1145,7 @@ PANGGILAN TOOL AUTOMATION:
     }
 
     blocks.add({
-      'title': '💤 Tidur (Siklus Sirkadian)',
+      'title': 'Tidur',
       'start_hour': sleepH,
       'start_minute': 0,
       'duration_minutes': ((wakeH + 24 - sleepH) * 60).clamp(270, 540),
@@ -1312,7 +1312,7 @@ PANGGILAN TOOL AUTOMATION:
     }
 
     final primaryId = await _createSpan(
-      title: '🎯 Latihan $goalTitle',
+      title: 'Latihan $goalTitle',
       date: practiceDates.first,
       startHour: startHour,
       startMin: startMinute,

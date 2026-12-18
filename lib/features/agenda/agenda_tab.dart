@@ -402,7 +402,7 @@ class _TimelineViewState extends ConsumerState<_TimelineView> {
                 HapticFeedback.vibrate();
                 ScaffoldMessenger.of(context).showSnackBar(
                   const SnackBar(
-                    content: Text('Aktivitas terkunci 🔒 Buka kuncian terlebih dahulu.'),
+                    content: Text('Aktivitas terkunci. Buka kunci untuk melanjutkan.'),
                     duration: Duration(seconds: 2),
                     behavior: SnackBarBehavior.floating,
                   ),

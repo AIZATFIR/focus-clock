@@ -101,7 +101,7 @@ class SimpleModeView extends ConsumerWidget {
                           ),
                           const Spacer(),
                           const Text(
-                            '⚡ SIMPLE MODE',
+                            'MODE SEDERHANA',
                             style: TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w800,
@@ -172,7 +172,7 @@ class SimpleModeView extends ConsumerWidget {
                                     crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
                                       Text(
-                                        '⚡ BUAT AKTIVITAS FOKUS',
+                                        'BUAT SESI FOKUS',
                                         style: TextStyle(
                                           fontSize: 16,
                                           fontWeight: FontWeight.w900,
@@ -222,37 +222,37 @@ class SimpleModeView extends ConsumerWidget {
                           _QuickPresetCard(
                             title: '15 Menit',
                             subtitle: 'Quick Focus',
-                            icon: '⚡',
+                            icon: Icons.bolt_rounded,
                             onTap: () => _openCreateSheet(context, ref, initialMinutes: 15),
                           ),
                           _QuickPresetCard(
                             title: '30 Menit',
                             subtitle: 'Standard Focus',
-                            icon: '🎯',
+                            icon: Icons.adjust_rounded,
                             onTap: () => _openCreateSheet(context, ref, initialMinutes: 30),
                           ),
                           _QuickPresetCard(
                             title: '45 Menit',
                             subtitle: 'Deep Work',
-                            icon: '💻',
+                            icon: Icons.laptop_mac_rounded,
                             onTap: () => _openCreateSheet(context, ref, initialMinutes: 45),
                           ),
                           _QuickPresetCard(
                             title: '60 Menit (1j)',
                             subtitle: 'Full Session',
-                            icon: '🚀',
+                            icon: Icons.rocket_launch_rounded,
                             onTap: () => _openCreateSheet(context, ref, initialMinutes: 60),
                           ),
                           _QuickPresetCard(
                             title: '90 Menit (1.5j)',
                             subtitle: 'Extended Work',
-                            icon: '🔥',
+                            icon: Icons.local_fire_department_outlined,
                             onTap: () => _openCreateSheet(context, ref, initialMinutes: 90),
                           ),
                           _QuickPresetCard(
                             title: '+ Waktu Lain...',
                             subtitle: 'Custom Detail',
-                            icon: '⏱️',
+                            icon: Icons.timer_outlined,
                             highlight: true,
                             onTap: () => _openCreateSheet(context, ref, initialMinutes: 14),
                           ),
@@ -296,7 +296,7 @@ class SimpleModeView extends ConsumerWidget {
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Text(
-                                      '📖 Talking About Your Day',
+                                      'Cerita tentang harimu',
                                       style: TextStyle(
                                         fontSize: 14,
                                         fontWeight: FontWeight.bold,
@@ -350,7 +350,7 @@ class _QuickPresetCard extends StatelessWidget {
 
   final String title;
   final String subtitle;
-  final String icon;
+  final IconData icon;
   final VoidCallback onTap;
   final bool highlight;
 
@@ -373,7 +373,7 @@ class _QuickPresetCard extends StatelessWidget {
           ),
           child: Row(
             children: [
-              Text(icon, style: const TextStyle(fontSize: 20)),
+              Icon(icon, size: 22, color: highlight ? AppPalette.accent : AppPalette.textDim),
               const SizedBox(width: 10),
               Expanded(
                 child: Column(

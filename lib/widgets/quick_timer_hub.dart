@@ -189,7 +189,7 @@ class _QuickTimerHubState extends ConsumerState<QuickTimerHub> {
                 children: [
                   Icon(Icons.emoji_events, color: AppPalette.accent),
                   SizedBox(width: 8),
-                  Text('🎉 Sesi fokus selesai! Pekerjaan bermakna terwujud.'),
+                  Text('Sesi fokus selesai.'),
                 ],
               ),
             ),
@@ -372,7 +372,7 @@ class _QuickTimerHubState extends ConsumerState<QuickTimerHub> {
                   onSubmitted: (val) => _startTimer(_selectedDuration, customTitle: val),
                   style: const TextStyle(fontSize: 13),
                   decoration: InputDecoration(
-                    hintText: 'Ngapain persis? (misal: Coding fitur A)',
+                    hintText: '',
                     hintStyle: const TextStyle(color: AppPalette.textDim, fontSize: 12),
                     filled: true,
                     fillColor: AppPalette.bg,

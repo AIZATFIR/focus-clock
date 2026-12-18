@@ -169,7 +169,7 @@ class _DayPlannerViewState extends ConsumerState<DayPlannerView> {
                       _start == null) ...[
                     const SizedBox(height: 8),
                     const Text(
-                      'Rencanakan malam atau pagi: waktu → proyek → tindakan. Mulai dari Deep work.',
+                      'Rencanakan malam atau pagi. Mulai dari Deep work.',
                       style: TextStyle(color: AppPalette.textDim, fontSize: 15),
                     ),
                   ],

@@ -764,7 +764,7 @@ class _DetailSheetState extends ConsumerState<_DetailSheet> {
                     ),
                     SizedBox(width: 6),
                     Text(
-                      'Terkunci 🔒 (Protected)',
+                      'Terkunci',
                       style: TextStyle(color: AppPalette.accent, fontSize: 12),
                     ),
                   ],

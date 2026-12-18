@@ -167,7 +167,7 @@ class _TaskAuditSheetState extends ConsumerState<TaskAuditSheet> {
                 ],
               ),
               const Text(
-                'Pilih 1–3 tindakan utama. Tandai proyek dan warna, lalu susun blok waktu.',
+                'Pilih tugas. Susun waktunya.',
                 style: TextStyle(color: AppPalette.textDim, fontSize: 15),
               ),
               const SizedBox(height: 18),

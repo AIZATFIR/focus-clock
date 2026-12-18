@@ -127,8 +127,8 @@ class _QuickActivitySheetState extends State<_QuickActivitySheet> {
                   onSubmitted: (_) => _place(),
                   style: const TextStyle(color: AppPalette.text),
                   decoration: InputDecoration(
-                    hintText: 'e.g. Study LKS',
-                    labelText: 'Activity',
+                    hintText: '',
+                    labelText: 'Tindakan',
                     filled: true,
                     fillColor: AppPalette.bookpaperFieldBg,
                     border: OutlineInputBorder(

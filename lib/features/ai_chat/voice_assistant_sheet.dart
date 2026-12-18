@@ -152,7 +152,7 @@ class _VoiceAssistantSheetState extends ConsumerState<VoiceAssistantSheet>
                   controller: _voiceInputCtrl,
                   onSubmitted: _submitVoiceCommand,
                   decoration: InputDecoration(
-                    hintText: 'Contoh: "Timer 15 menit fokus"',
+                    hintText: '',
                     hintStyle: const TextStyle(color: AppPalette.textDim, fontSize: 13),
                     filled: true,
                     fillColor: AppPalette.bg,
@@ -187,11 +187,11 @@ class _VoiceAssistantSheetState extends ConsumerState<VoiceAssistantSheet>
                 onPressed: () => _submitVoiceCommand('Timer 15 menit'),
               ),
               ActionChip(
-                label: const Text('⚡ Timer 30m', style: TextStyle(fontSize: 11)),
+                label: const Text('Timer 30 menit', style: TextStyle(fontSize: 11)),
                 onPressed: () => _submitVoiceCommand('Timer 30 menit'),
               ),
               ActionChip(
-                label: const Text('📅 Cek Jadwal', style: TextStyle(fontSize: 11)),
+                label: const Text('Cek jadwal', style: TextStyle(fontSize: 11)),
                 onPressed: () => _submitVoiceCommand('Apa jadwal saya hari ini?'),
               ),
             ],

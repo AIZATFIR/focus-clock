@@ -195,8 +195,8 @@ class _FloatingQuickAiBarState extends ConsumerState<FloatingQuickAiBar> {
                         style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500),
                         onSubmitted: (val) => _submitCommand(val),
                         decoration: const InputDecoration(
-                          hintText: 'Tulis prompt... e.g. Fokus 25m nulis',
-                          hintStyle: TextStyle(color: AppPalette.textDim, fontSize: 11),
+                          hintText: '',
+                          hintStyle: TextStyle(color: AppPalette.textDim, fontSize: 16),
                           border: InputBorder.none,
                           isDense: true,
                           contentPadding: EdgeInsets.symmetric(vertical: 6),
@@ -234,17 +234,17 @@ class _FloatingQuickAiBarState extends ConsumerState<FloatingQuickAiBar> {
                   child: Row(
                     children: [
                       _QuickChip(
-                        label: '⚡ Fokus 25 m',
+                        label: 'Fokus 25 m',
                         onTap: () => _submitCommand('Buatkan blok fokus 25 menit sekarang'),
                       ),
                       const SizedBox(width: 6),
                       _QuickChip(
-                        label: '📅 Rapikan Agenda',
+                        label: 'Rapikan agenda',
                         onTap: () => _submitCommand('Rapikan jadwal dan hindari konflik waktu'),
                       ),
                       const SizedBox(width: 6),
                       _QuickChip(
-                        label: '📊 Insight Hari Ini',
+                        label: 'Ringkasan hari ini',
                         onTap: () => _submitCommand('Beri ringkasan produktivitas saya hari ini'),
                       ),
                     ],

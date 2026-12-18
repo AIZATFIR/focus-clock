@@ -146,7 +146,7 @@ class _StorytellingSheetState extends ConsumerState<StorytellingSheet> {
                       ),
                       child: Center(
                         child: Text(
-                          '🌙 Cerita Malam Ini',
+                          'Cerita malam ini',
                           style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.bold,
@@ -171,7 +171,7 @@ class _StorytellingSheetState extends ConsumerState<StorytellingSheet> {
                       ),
                       child: Center(
                         child: Text(
-                          '☀️ Niat Pagi Hari',
+                          'Niat pagi',
                           style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.bold,
