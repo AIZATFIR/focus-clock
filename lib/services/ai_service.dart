@@ -222,6 +222,7 @@ const _tools = [
           'target_date': {
             'type': 'string',
             'description': 'Target event date ISO yyyy-MM-dd (e.g. 2027-07-15)',
+            'pattern': r'^\d{4}-\d{2}-\d{2}$',
           },
           'daily_hours': {
             'type': 'number',
@@ -712,14 +713,37 @@ PANGGILAN TOOL AUTOMATION:
       final response = await _callOpenAiFormatApi(url, key, modelName);
       final choice = response['choices'][0];
       final msg = choice['message'] as Map<String, dynamic>;
-
-      _history.add(msg);
-
       final toolCalls = msg['tool_calls'] as List?;
       if (toolCalls == null || toolCalls.isEmpty) {
-        return (msg['content'] as String?)?.trim() ??
-            'Aura siap mendampingi waktu Anda.';
+        final content = (msg['content'] as String?)?.trim() ?? '';
+        if (_toolCallsUnsupported) {
+          final envelope = _decodeTextOnlyResponse(content);
+          if (envelope != null) {
+            final reply = (envelope['reply'] as String).trim();
+            _history.add({'role': 'assistant', 'content': reply});
+            final actions = envelope['actions'] as List;
+            if (actions.length == 1) {
+              final action = actions.single;
+              if (action is Map &&
+                  action['name'] is String &&
+                  action['arguments'] is Map) {
+                final name = action['name'] as String;
+                final arguments = Map<String, dynamic>.from(
+                  action['arguments'] as Map,
+                );
+                if (_mutatingTools.contains(name)) {
+                  await _stageTool(name, arguments);
+                }
+              }
+            }
+            return reply;
+          }
+        }
+        _history.add(msg);
+        return content.isEmpty ? 'Aura siap mendampingi waktu Anda.' : content;
       }
+
+      _history.add(msg);
 
       for (final tc in toolCalls) {
         final name = tc['function']['name'] as String;
@@ -799,7 +823,14 @@ PANGGILAN TOOL AUTOMATION:
 
   void _appendTextOnlyProviderGuidance() {
     const guidance = '''\n\nKEMAMPUAN PROVIDER SAAT INI:
-Provider/model ini menolak tool calling. Kamu tetap dapat mendengarkan, bertanya, dan membantu menyusun draft rencana. Jangan mengaku membuat, mengubah, menyimpan, atau menjadwalkan apa pun. Bila pengguna meminta perubahan jadwal, jelaskan singkat bahwa mode ini hanya dapat memberi draft teks dan perubahan perlu dimasukkan manual.''';
+Provider/model ini tidak mendukung tool calling. Balas setiap giliran dengan tepat satu objek JSON tanpa Markdown: {"reply":"balasan singkat","actions":[]}. Untuk menyiapkan aksi, actions hanya boleh berisi satu objek {"name":"...","arguments":{...}}. Nama dan argumen yang didukung:
+- create_activity: title (teks), date (YYYY-MM-DD), start_hour (0-23); opsional start_minute (0-59), duration_minutes (menit, default 60), description, focus_goal_link (judul tujuan persis), recurrence (none/daily/weekly). Wajib tanyakan tanggal dan jam jika belum disebutkan.
+- update_activity: id (angka) wajib; opsional title, description, date, start_hour, start_minute, duration_minutes, focus_goal_link, recurrence. Gunakan id yang didapat dari list_activities.
+- delete_activity: id (angka) wajib; gunakan id yang didapat dari list_activities.
+- set_priority: id (angka) wajib; opsional importance (0/1), deadline (YYYY-MM-DD). Gunakan id yang didapat dari list_activities.
+- generate_blueprint: date (YYYY-MM-DD), wake_hour (0-23), sleep_hour (0-23) wajib; goals opsional berupa daftar teks. Jangan mengarang jam bangun/tidur atau tujuan.
+- schedule_adaptive_goal: goal_title (teks), target_date (YYYY-MM-DD), daily_hours (0.5-4), start_time (HH:mm), days_per_week (5 atau 7) semuanya wajib dan harus berasal dari pengguna. Jangan memakai timestamp atau offset zona waktu.
+Gunakan list_activities hanya untuk membaca jadwal; argumen date (YYYY-MM-DD) opsional. Jangan keluarkan aksi yang tidak ada di daftar ini. Jangan menebak tanggal, durasi, jam, atau komitmen. Jika informasi penting belum ada, tanyakan satu hal di reply dan biarkan actions kosong. Tindakan yang mengubah jadwal tetap draf yang harus disetujui pengguna; jangan mengaku sudah tersimpan.''';
     final systemIndex = _history.indexWhere(
       (message) => message['role'] == 'system',
     );
@@ -807,6 +838,33 @@ Provider/model ini menolak tool calling. Kamu tetap dapat mendengarkan, bertanya
     final current = _history[systemIndex]['content'];
     if (current is String && !current.contains('KEMAMPUAN PROVIDER SAAT INI')) {
       _history[systemIndex]['content'] = '$current$guidance';
+    }
+  }
+
+  Map<String, dynamic>? _decodeTextOnlyResponse(String content) {
+    final value = content.trim();
+    if (value.isEmpty) return null;
+    try {
+      final decoded = jsonDecode(value);
+      if (decoded is! Map<String, dynamic> ||
+          decoded['reply'] is! String ||
+          decoded['actions'] is! List) {
+        return null;
+      }
+      final actions = decoded['actions'] as List;
+      if (actions.length > 1) return null;
+      if (actions.isNotEmpty) {
+        final action = actions.single;
+        if (action is! Map<String, dynamic> ||
+            action['name'] is! String ||
+            action['arguments'] is! Map<String, dynamic> ||
+            !_mutatingTools.contains(action['name'])) {
+          return null;
+        }
+      }
+      return decoded;
+    } on FormatException {
+      return null;
     }
   }
 
@@ -1301,13 +1359,24 @@ Provider/model ini menolak tool calling. Kamu tetap dapat mendengarkan, bertanya
             'Choose 5 weekdays or 7 days; other patterns are not supported yet.',
       };
     }
-    final parsedTargetDate = DateTime.tryParse(targetDateStr);
-    if (parsedTargetDate == null) {
+    final targetDateMatch = RegExp(
+      r'^(\d{4})-(\d{2})-(\d{2})$',
+    ).firstMatch(targetDateStr);
+    if (targetDateMatch == null) {
+      return {'error': 'Give me a valid target date in YYYY-MM-DD format.'};
+    }
+    final year = int.parse(targetDateMatch.group(1)!);
+    final month = int.parse(targetDateMatch.group(2)!);
+    final day = int.parse(targetDateMatch.group(3)!);
+    final targetDate = DateTime(year, month, day);
+    if (targetDate.year != year ||
+        targetDate.month != month ||
+        targetDate.day != day) {
       return {'error': 'Give me a valid target date in YYYY-MM-DD format.'};
     }
     final today = DateTime.now();
-    final targetDate = dateOnly(parsedTargetDate);
-    if (!targetDate.isAfter(dateOnly(today))) {
+    final localTargetDate = dateOnly(targetDate);
+    if (!localTargetDate.isAfter(dateOnly(today))) {
       return {'error': 'Target date must be in the future.'};
     }
 
@@ -1321,7 +1390,7 @@ Provider/model ini menolak tool calling. Kamu tetap dapat mendengarkan, bertanya
 
     final practiceDates = GoalSchedulePlanner.practiceDates(
       now: today,
-      targetDate: targetDate,
+      targetDate: localTargetDate,
       daysPerWeek: daysPerWeek!,
       startHour: startHour,
       startMinuteOfHour: startMinute,
@@ -1353,7 +1422,7 @@ Provider/model ini menolak tool calling. Kamu tetap dapat mendengarkan, bertanya
       startMin: startMinute,
       durationMinutes: durationMins,
       description:
-          'Latihan untuk $goalTitle. Total rencana $totalTargetHours jam sebelum ${_fmtDate(targetDate)}.',
+          'Latihan untuk $goalTitle. Total rencana $totalTargetHours jam sebelum ${_fmtDate(localTargetDate)}.',
       recurrence: daysPerWeek == 7 ? 'daily' : 'weekday',
       recurrenceEndDate: practiceDates.last,
       focusGoalLink: goalTitle == focusGoal ? focusGoal : '',
@@ -1363,7 +1432,7 @@ Provider/model ini menolak tool calling. Kamu tetap dapat mendengarkan, bertanya
     return {
       'success': true,
       'goal_title': goalTitle,
-      'target_date': _fmtDate(targetDate),
+      'target_date': _fmtDate(localTargetDate),
       'practice_days': practiceDates.length,
       'total_hours_planned': totalTargetHours,
       'daily_hours': dailyHours,
