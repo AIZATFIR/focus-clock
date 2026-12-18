@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/theme.dart';
 import '../services/firebase_sync_service.dart';
 import '../services/focus_cloud_sync_service.dart';
+import '../services/shared_focus_goal_sync_service.dart';
 
 Future<void> showGoogleAccountDialog(BuildContext context, WidgetRef ref) async {
   SystemSound.play(SystemSoundType.click);
@@ -27,6 +28,7 @@ class _GoogleAccountModalState extends ConsumerState<_GoogleAccountModal> {
   bool _isLoading = false;
   bool _syncActivities = false;
   bool _syncTasks = false;
+  bool _shareFitrahGoal = false;
   bool _syncPreferencesLoading = false;
   String? _syncPreferencesUid;
   String? _syncStatus;
@@ -48,16 +50,64 @@ class _GoogleAccountModalState extends ConsumerState<_GoogleAccountModal> {
     setState(() => _syncPreferencesLoading = true);
     try {
       final enabled = await ref.read(focusCloudSyncServiceProvider).enabledScopes();
+      final shareGoal = await ref.read(sharedFocusGoalSyncServiceProvider).hasConsent(uid);
       if (!mounted) return;
       setState(() {
         _syncActivities = enabled.contains('activity');
         _syncTasks = enabled.contains('task');
+        _shareFitrahGoal = shareGoal;
         _syncPreferencesUid = uid;
       });
     } catch (error) {
       if (mounted) setState(() => _errorMessage = error.toString());
     } finally {
       if (mounted) setState(() => _syncPreferencesLoading = false);
+    }
+  }
+
+  Future<void> _setFitrahGoalConsent(bool enabled, String uid) async {
+    setState(() {
+      _isLoading = true;
+      _errorMessage = null;
+      _syncStatus = null;
+    });
+    try {
+      await ref.read(sharedFocusGoalSyncServiceProvider).setConsent(uid, enabled);
+      if (enabled) {
+        try {
+          await ref.read(sharedFocusGoalSyncServiceProvider).pullPinnedGoal();
+        } catch (_) {
+          if (mounted) {
+            setState(() => _syncStatus = 'Izin aktif. Tujuan belum bisa diambil; coba saat online.');
+          }
+        }
+      }
+      ref.invalidate(sharedFocusGoalProvider);
+      if (mounted) setState(() => _shareFitrahGoal = enabled);
+    } catch (error) {
+      if (mounted) setState(() => _errorMessage = error.toString());
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
+  }
+
+  Future<void> _refreshFitrahGoal() async {
+    setState(() {
+      _isLoading = true;
+      _errorMessage = null;
+      _syncStatus = null;
+    });
+    try {
+      final goal = await ref.read(sharedFocusGoalSyncServiceProvider).pullPinnedGoal();
+      if (!mounted) return;
+      ref.invalidate(sharedFocusGoalProvider);
+      setState(() => _syncStatus = goal == null
+          ? 'Belum ada tujuan utama yang dipin di Fitrah.'
+          : 'Tujuan Fitrah diperbarui.');
+    } catch (error) {
+      if (mounted) setState(() => _errorMessage = error.toString());
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
     }
   }
 
@@ -356,7 +406,7 @@ class _GoogleAccountModalState extends ConsumerState<_GoogleAccountModal> {
                       ),
                       const SizedBox(height: 16),
                       const Text(
-                        'Pilih jenis data; hanya pilihan aktif yang disinkronkan.',
+                        'Jadwal dan task mengikuti izin sinkronisasi. Tujuan Fitrah dibaca saja.',
                         style: TextStyle(fontSize: 12, color: AppPalette.textDim, height: 1.4),
                       ),
                       const SizedBox(height: 8),
@@ -370,6 +420,25 @@ class _GoogleAccountModalState extends ConsumerState<_GoogleAccountModal> {
                             ? null
                             : (value) => _setSyncScope('activity', value),
                       ),
+                      SwitchListTile.adaptive(
+                        contentPadding: EdgeInsets.zero,
+                        dense: true,
+                        title: const Text('Tujuan Fitrah', style: TextStyle(color: AppPalette.text, fontSize: 14)),
+                        subtitle: const Text('Baca tujuan utama terpin; cache lokal. Tidak mengubah Fitrah.', style: TextStyle(color: AppPalette.textDim, fontSize: 11)),
+                        value: _shareFitrahGoal,
+                        onChanged: _isLoading || _syncPreferencesLoading
+                            ? null
+                            : (value) => _setFitrahGoalConsent(value, user.uid),
+                      ),
+                      if (_shareFitrahGoal)
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: TextButton.icon(
+                            onPressed: _isLoading ? null : _refreshFitrahGoal,
+                            icon: const Icon(Icons.refresh_rounded, size: 16),
+                            label: const Text('Ambil tujuan'),
+                          ),
+                        ),
                       SwitchListTile.adaptive(
                         contentPadding: EdgeInsets.zero,
                         dense: true,

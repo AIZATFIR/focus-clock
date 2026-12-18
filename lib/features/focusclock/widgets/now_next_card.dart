@@ -7,6 +7,7 @@ import '../../../core/time_math.dart';
 import '../../../models/activity.dart';
 import '../../../providers/providers.dart';
 import '../../../services/natural_intent_parser.dart';
+import '../../../services/shared_focus_goal_sync_service.dart';
 import '../../../widgets/activity_icon.dart';
 import 'focus_session_view.dart';
 
@@ -104,6 +105,8 @@ class _NowNextCardState extends ConsumerState<NowNextCard> {
   Widget build(BuildContext context) {
     final is24h = ref.watch(settingsProvider.select((s) => s.valueOrNull?.is24hTime ?? false));
     final focusGoal = ref.watch(settingsProvider.select((s) => s.valueOrNull?.focusGoal ?? ''));
+    final sharedGoal = ref.watch(sharedFocusGoalProvider).valueOrNull;
+    final visibleGoal = focusGoal.trim().isNotEmpty ? focusGoal : (sharedGoal?.title ?? '');
     final half = halfOfNow(widget.now);
     final nowMinOfHalf = minuteOfHalf(widget.now);
     final isToday = dateOnly(widget.date) == dateOnly(widget.now);
@@ -157,7 +160,8 @@ class _NowNextCardState extends ConsumerState<NowNextCard> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           _GoalCue(
-            goal: focusGoal,
+            goal: visibleGoal,
+            sourceLabel: focusGoal.trim().isEmpty && sharedGoal != null ? 'Dari Fitrah' : null,
             onEdit: () => _editGoal(focusGoal),
           ),
           const SizedBox(height: 10),
@@ -408,10 +412,12 @@ class _NowNextCardState extends ConsumerState<NowNextCard> {
 class _GoalCue extends StatelessWidget {
   const _GoalCue({
     required this.goal,
+    this.sourceLabel,
     required this.onEdit,
   });
 
   final String goal;
+  final String? sourceLabel;
   final VoidCallback onEdit;
 
   @override
@@ -452,6 +458,11 @@ class _GoalCue extends StatelessWidget {
                           fontWeight: FontWeight.w600,
                           color: AppPalette.text,
                         ),
+                      ),
+                    if (sourceLabel != null)
+                      Text(
+                        sourceLabel!,
+                        style: const TextStyle(fontSize: 11, color: AppPalette.textDim),
                       ),
                   ],
                 ),

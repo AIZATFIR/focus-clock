@@ -11,6 +11,7 @@ import 'data/isar_service.dart';
 import 'firebase_options.dart';
 import 'providers/providers.dart';
 import 'services/notification_service.dart';
+import 'services/shared_focus_goal_sync_service.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -184,6 +185,6 @@ class _FocusClockDesktopWrapperState
 
   @override
   Widget build(BuildContext context) {
-    return widget.child;
+    return SharedGoalRefreshOnResume(child: widget.child);
   }
 }
