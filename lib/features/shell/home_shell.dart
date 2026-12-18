@@ -5,7 +5,6 @@ import 'package:flutter/services.dart';
 import '../../core/theme.dart';
 import '../../providers/providers.dart';
 import '../../widgets/command_palette.dart';
-import '../../widgets/floating_quick_ai_bar.dart';
 import '../../widgets/hotkeys_modal.dart';
 import 'simple_mode_view.dart';
 import '../agenda/agenda_tab.dart';
@@ -238,6 +237,12 @@ class _HomeShellState extends ConsumerState<HomeShell>
                     );
                   },
                 ),
+              if (enableAi)
+                IconButton(
+                  icon: Icon(_showAi ? Icons.close_rounded : Icons.auto_awesome_outlined, size: 18),
+                  tooltip: _showAi ? 'Tutup pendamping' : 'Pendamping tujuan',
+                  onPressed: () => _showAi ? _closeAi() : _openAi(),
+                ),
               IconButton(
                 icon: const Icon(Icons.settings_outlined, size: 18),
                 onPressed: () => Navigator.of(context).push(
@@ -292,19 +297,6 @@ class _HomeShellState extends ConsumerState<HomeShell>
                             ],
                           ),
                         ),
-                        if (enableAi)
-                          _HoverEdgeButton(
-                            isVertical: false,
-                            alignment: Alignment.center,
-                            isExpanded: _showAi,
-                            onTap: () {
-                              if (_showAi) {
-                                _closeAi();
-                              } else {
-                                _openAi();
-                              }
-                            },
-                          ),
                       ],
                     ),
                   ),
@@ -366,14 +358,6 @@ class _HomeShellState extends ConsumerState<HomeShell>
                 ),
               ),
 
-            // Gemini Ambient Floating Bar
-            if (enableAi && !_showAi)
-              const Positioned(
-                bottom: 20,
-                right: 20,
-                child: FloatingQuickAiBar(),
-              ),
-            
             if (_showAi)
               ClipRRect(
                 borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
@@ -560,7 +544,6 @@ class _AiPage extends ConsumerWidget {
       body: Column(
         children: [
           GestureDetector(
-            onTap: onClose,
             onVerticalDragUpdate: (details) {
               if (details.delta.dy > 3) onClose();
             },
@@ -573,12 +556,23 @@ class _AiPage extends ConsumerWidget {
                   const Icon(Icons.drag_handle_rounded, color: AppPalette.textDim, size: 28),
                   const SizedBox(height: 8),
                   Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      const Icon(Icons.chat_bubble_outline_rounded, size: 18, color: AppPalette.accent),
-                      const SizedBox(width: 8),
-                      const Text('Pendamping tujuan',
-                          style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
+                      const SizedBox(width: 48),
+                      const Expanded(
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(Icons.chat_bubble_outline_rounded, size: 18, color: AppPalette.accent),
+                            SizedBox(width: 8),
+                            Text('Pendamping tujuan', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
+                          ],
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: 'Tutup pendamping',
+                        onPressed: onClose,
+                        icon: const Icon(Icons.close_rounded, color: AppPalette.textDim),
+                      ),
                     ],
                   ),
                 ],
