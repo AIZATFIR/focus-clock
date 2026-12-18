@@ -634,7 +634,7 @@ class _FocusClockTabState extends ConsumerState<FocusClockTab>
                           context: context,
                           backgroundColor: Colors.transparent,
                           isScrollControlled: true,
-                          builder: (_) => const StorytellingSheet(),
+                          builder: (_) => const GoalCompanionSheet(),
                         );
                       } else if (val == 'copy_day') {
                         _showCopyScheduleDialog(context, ref.read(currentDateProvider));
@@ -677,7 +677,7 @@ class _FocusClockTabState extends ConsumerState<FocusClockTab>
                           children: [
                             Icon(Icons.spa_rounded, size: 16, color: AppPalette.accent),
                             SizedBox(width: 10),
-                            Text('Refleksi & Story', style: TextStyle(fontSize: 13)),
+                            Text('Pendamping tujuan', style: TextStyle(fontSize: 13)),
                           ],
                         ),
                       ),

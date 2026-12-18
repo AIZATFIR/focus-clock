@@ -7,12 +7,18 @@ import '../../providers/providers.dart';
 import '../../services/ai_service.dart';
 import '../../services/voice_assistant_service.dart';
 
-/// Embeddable chat panel — lives in the pull-up sheet under the Clock tab.
-/// Transcript is provider-backed: conversation continues across open/close.
+/// AI chat panel. Conversation stays in app memory and is cleared when reset
+/// or when the app process ends.
 class AiChatPanel extends ConsumerStatefulWidget {
-  const AiChatPanel({super.key, this.scrollController, this.onExpandSheet});
+  const AiChatPanel({
+    super.key,
+    this.scrollController,
+    this.onExpandSheet,
+    this.onClose,
+  });
   final ScrollController? scrollController;
   final VoidCallback? onExpandSheet;
+  final VoidCallback? onClose;
 
   @override
   ConsumerState<AiChatPanel> createState() => _AiChatPanelState();
@@ -46,11 +52,11 @@ class _AiChatPanelState extends ConsumerState<AiChatPanel> {
     ref.read(aiTranscriptProvider.notifier).state = list;
   }
 
-  Future<void> _send([String? customText]) async {
-    final text = (customText ?? _ctrl.text).trim();
+  Future<void> _send() async {
+    final text = _ctrl.text.trim();
     if (text.isEmpty || _sending) return;
 
-    if (customText == null) _ctrl.clear();
+    _ctrl.clear();
     _append(ChatMessage(role: 'user', text: text));
     _append(ChatMessage(role: 'model', text: '', isLoading: true));
     setState(() => _sending = true);
@@ -115,107 +121,6 @@ class _AiChatPanelState extends ConsumerState<AiChatPanel> {
     }
   }
 
-  Future<void> _showBlueprintDialog(BuildContext context) async {
-    int wakeH = 6;
-    int sleepH = 22;
-    final goalCtrl = TextEditingController();
-    final now = DateTime.now();
-
-    await showDialog<void>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Rencana harian'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Text(
-              'Rancang jadwal seimbang berbasis psikologis:\n'
-              'Deep Work → Intentional Rest → Active Rest → Sleep.',
-              style: TextStyle(fontSize: 13),
-            ),
-            const SizedBox(height: 16),
-            StatefulBuilder(builder: (ctx, setS) => Column(
-              children: [
-                Row(children: [
-                  Expanded(child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text('Jam Bangun', style: TextStyle(fontSize: 12)),
-                      Slider(
-                        value: wakeH.toDouble(),
-                        min: 3, max: 10, divisions: 7,
-                        label: '${wakeH.toString().padLeft(2, '0')}:00',
-                        activeColor: AppPalette.accent,
-                        onChanged: (v) => setS(() => wakeH = v.toInt()),
-                      ),
-                    ],
-                  )),
-                  Text('${wakeH.toString().padLeft(2, '0')}:00',
-                      style: const TextStyle(fontWeight: FontWeight.w600)),
-                ]),
-                Row(children: [
-                  Expanded(child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text('Jam Tidur', style: TextStyle(fontSize: 12)),
-                      Slider(
-                        value: sleepH.toDouble(),
-                        min: 19, max: 26, divisions: 7,
-                        label: '${(sleepH % 24).toString().padLeft(2, '0')}:00',
-                        activeColor: AppPalette.accent,
-                        onChanged: (v) => setS(() => sleepH = v.toInt()),
-                      ),
-                    ],
-                  )),
-                  Text('${(sleepH % 24).toString().padLeft(2, '0')}:00',
-                      style: const TextStyle(fontWeight: FontWeight.w600)),
-                ]),
-              ],
-            )),
-            TextField(
-              controller: goalCtrl,
-              decoration: const InputDecoration(
-                labelText: 'Tujuan / tugas · pisahkan koma',
-                hintText: '',
-                border: OutlineInputBorder(),
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: const Text('Batal')),
-          FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: AppPalette.accent,
-              foregroundColor: Colors.black,
-            ),
-            onPressed: () {
-              Navigator.pop(ctx);
-              final goals = goalCtrl.text
-                  .split(',')
-                  .map((s) => s.trim())
-                  .where((s) => s.isNotEmpty)
-                  .toList();
-              final dateStr =
-                  '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
-              final goalsStr =
-                  goals.isEmpty ? '' : ' Goals: ${goals.join(', ')}.';
-              final prompt =
-                  'Buatkan Fitrah Blueprint untuk hari ini ($dateStr). '
-                  'Bangun: ${wakeH.toString().padLeft(2, '0')}:00, '
-                  'Tidur: ${(sleepH % 24).toString().padLeft(2, '0')}:00.$goalsStr';
-              _send(prompt);
-            },
-            child: const Text('Buat Blueprint'),
-          ),
-        ],
-      ),
-    );
-    goalCtrl.dispose();
-  }
-
   void _scrollToBottom() {
     widget.onExpandSheet?.call();
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -247,7 +152,7 @@ class _AiChatPanelState extends ConsumerState<AiChatPanel> {
               const Icon(Icons.auto_awesome, size: 18, color: AppPalette.accent),
               const SizedBox(width: 8),
               const Text(
-                'Aura Secretary',
+                'Pendamping tujuan',
                 style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
               ),
               const SizedBox(width: 6),
@@ -265,24 +170,17 @@ class _AiChatPanelState extends ConsumerState<AiChatPanel> {
                 ),
               ),
               const Spacer(),
-              // Blueprint Launch
-              Tooltip(
-                message: 'Fitrah Blueprint',
-                child: IconButton(
-                  onPressed: () => _showBlueprintDialog(context),
-                  icon: const Icon(Icons.psychology, size: 20, color: AppPalette.accent),
-                  padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
-                ),
-              ),
-              TextButton.icon(
+              IconButton(
+                tooltip: 'Hapus percakapan',
                 onPressed: messages.isEmpty ? null : _newChat,
-                icon: const Icon(Icons.add_comment_outlined, size: 15),
-                label: const Text('New', style: TextStyle(fontSize: 12)),
-                style: TextButton.styleFrom(
-                  foregroundColor: AppPalette.textDim,
-                ),
+                icon: const Icon(Icons.delete_outline_rounded),
               ),
+              if (widget.onClose != null)
+                IconButton(
+                  tooltip: 'Tutup',
+                  onPressed: widget.onClose,
+                  icon: const Icon(Icons.close_rounded),
+                ),
             ],
           ),
         ),
@@ -360,7 +258,7 @@ class _AiChatPanelState extends ConsumerState<AiChatPanel> {
                   onSubmitted: (_) => _send(),
                   maxLines: null,
                   decoration: InputDecoration(
-                    hintText: 'Ceritakan tujuanmu atau apa yang sedang terasa berat...',
+                    hintText: '',
                     hintStyle: const TextStyle(
                         color: AppPalette.textDim, fontSize: 14),
                     filled: true,
@@ -637,7 +535,7 @@ class _EmptyState extends StatelessWidget {
             const Icon(Icons.auto_awesome, size: 48, color: AppPalette.accent),
             const SizedBox(height: 12),
             const Text(
-              'Apa yang sedang kamu perjuangkan?',
+              'Apa tujuanmu?',
               textAlign: TextAlign.center,
               style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
             ),

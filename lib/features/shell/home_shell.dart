@@ -577,7 +577,7 @@ class _AiPage extends ConsumerWidget {
                     children: [
                       const Icon(Icons.chat_bubble_outline_rounded, size: 18, color: AppPalette.accent),
                       const SizedBox(width: 8),
-                      const Text('AI Assistant',
+                      const Text('Pendamping tujuan',
                           style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
                     ],
                   ),

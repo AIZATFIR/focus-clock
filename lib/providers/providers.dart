@@ -151,8 +151,8 @@ final tasksForActivityProvider = StreamProvider.family<List<Task>, int>((ref, ac
 /// The task currently being scheduled into the clock.
 final schedulingTaskProvider = StateProvider<Task?>((_) => null);
 
-/// Chat transcript — survives panel open/close so conversation continues.
-/// "New chat" replaces it with an empty list.
+/// In-memory chat transcript. Closing a panel keeps it until the app exits;
+/// nothing writes it to local or cloud storage.
 final aiTranscriptProvider =
     StateProvider<List<ChatMessage>>((_) => <ChatMessage>[]);
 

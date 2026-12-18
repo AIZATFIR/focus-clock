@@ -260,7 +260,7 @@ class SimpleModeView extends ConsumerWidget {
                       ),
                       const SizedBox(height: 24),
 
-                      // Storytelling Reflection Card ("Talking About Your Day")
+                      // Entry point for the goal companion.
                       InkWell(
                         onTap: () {
                           SystemSound.play(SystemSoundType.click);
@@ -269,7 +269,7 @@ class SimpleModeView extends ConsumerWidget {
                             context: context,
                             backgroundColor: Colors.transparent,
                             isScrollControlled: true,
-                            builder: (_) => const StorytellingSheet(),
+                            builder: (_) => const GoalCompanionSheet(),
                           );
                         },
                         borderRadius: BorderRadius.circular(16),
@@ -296,7 +296,7 @@ class SimpleModeView extends ConsumerWidget {
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Text(
-                                      'Cerita tentang harimu',
+                                      'Pendamping tujuan',
                                       style: TextStyle(
                                         fontSize: 14,
                                         fontWeight: FontWeight.bold,
@@ -305,7 +305,7 @@ class SimpleModeView extends ConsumerWidget {
                                     ),
                                     SizedBox(height: 2),
                                     Text(
-                                      'Refleksi malam & niat hari esok bersama Asisten Sekretaris.',
+                                      'Ceritakan. Cari satu langkah.',
                                       style: TextStyle(
                                         fontSize: 11,
                                         color: AppPalette.textDim,
