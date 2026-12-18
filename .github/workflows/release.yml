@@ -125,6 +125,7 @@ jobs:
           channel: 'stable'
       - name: Build Web
         run: |
+          python3 tool/normalize_isar_web_ids.py
           flutter build web --release
           cd build/web && zip -r ../../Focus-Clock-Web.zip .
       - name: Upload Web Artifact
