@@ -238,7 +238,7 @@ class _TaskAuditSheetState extends ConsumerState<TaskAuditSheet> {
                         color: AppPalette.text,
                       ),
                       decoration: const InputDecoration(
-                        hintText: 'Proyek · opsional',
+                        hintText: 'Kategori · opsional',
                         border: InputBorder.none,
                         enabledBorder: InputBorder.none,
                         focusedBorder: InputBorder.none,
@@ -326,7 +326,7 @@ class _TaskAuditSheetState extends ConsumerState<TaskAuditSheet> {
                       ),
                       if (projects.isNotEmpty) ...[
                         _AuditFilterChip(
-                          label: 'Semua proyek',
+                          label: 'Semua kategori',
                           selected: _projectFilter == null,
                           onTap: () => setState(() => _projectFilter = null),
                         ),

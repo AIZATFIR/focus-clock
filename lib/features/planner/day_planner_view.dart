@@ -328,7 +328,7 @@ class _DayPlannerViewState extends ConsumerState<DayPlannerView> {
                                 ? AppPalette.textDim
                                 : Color(_taskColor!),
                           ),
-                          label: Text(_taskCategory ?? 'Proyek · opsional'),
+                          label: Text(_taskCategory ?? 'Kategori · opsional'),
                           style: TextButton.styleFrom(
                             minimumSize: const Size(0, 44),
                             padding: const EdgeInsets.symmetric(horizontal: 8),
@@ -1205,7 +1205,7 @@ class _DayPlannerViewState extends ConsumerState<DayPlannerView> {
       context: context,
       builder: (context) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
-          title: const Text('Proyek'),
+          title: const Text('Kategori'),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -1214,7 +1214,7 @@ class _DayPlannerViewState extends ConsumerState<DayPlannerView> {
                 autofocus: true,
                 textCapitalization: TextCapitalization.words,
                 decoration: const InputDecoration(
-                  hintText: 'Nama proyek (opsional)',
+                  hintText: 'Nama kategori',
                 ),
               ),
               if (projects.isNotEmpty) ...[
@@ -1296,7 +1296,7 @@ class _DayPlannerViewState extends ConsumerState<DayPlannerView> {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context, ('', null, null)),
-              child: const Text('Tanpa proyek'),
+              child: const Text('Tanpa kategori'),
             ),
             TextButton(
               onPressed: () => Navigator.pop(context),

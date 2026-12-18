@@ -688,9 +688,7 @@ PANGGILAN TOOL AUTOMATION:
     final effectiveUrl = (openRouterKey != null && openRouterKey.isNotEmpty)
         ? 'https://openrouter.ai/api/v1'
         : (apiKey.isNotEmpty ? baseUrl : demoUrl);
-    final effectiveModel = (openRouterKey != null && openRouterKey.isNotEmpty)
-        ? 'google/gemini-2.0-flash-exp:free'
-        : (model.isNotEmpty ? model : demoModel);
+    final effectiveModel = model.trim().isNotEmpty ? model.trim() : demoModel;
 
     if (effectiveKey.isEmpty) {
       return 'Halo! Aura siap membantu. Silakan masukkan GEMINI_API_KEY Anda di Settings untuk mode BYOK, atau nyalakan Server Backend OpenRouter.';

@@ -122,7 +122,7 @@ class _TaskDetailSheetState extends ConsumerState<_TaskDetailSheet> {
               textCapitalization: TextCapitalization.words,
               style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
               decoration: InputDecoration(
-                labelText: 'Proyek · opsional',
+                labelText: 'Kategori · opsional',
                 labelStyle: const TextStyle(color: AppPalette.textDim),
                 filled: true,
                 fillColor: AppPalette.bg,
