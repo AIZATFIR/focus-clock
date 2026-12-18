@@ -15,7 +15,7 @@ extension GetActivityCollection on Isar {
 
 const ActivitySchema = CollectionSchema(
   name: r'Activity81850',
-  id: 5438919079352502174,
+  id: 5438919 * 1000000000000 + 79352502174,
   properties: {
     r'actualDurationSeconds': PropertySchema(
       id: 0,
@@ -151,7 +151,7 @@ const ActivitySchema = CollectionSchema(
   idName: r'id',
   indexes: {
     r'syncId': IndexSchema(
-      id: 7538593479801827566,
+      id: 7538593 * 1000000000000 + 479801827566,
       name: r'syncId',
       unique: false,
       replace: false,
@@ -164,7 +164,7 @@ const ActivitySchema = CollectionSchema(
       ],
     ),
     r'date15200': IndexSchema(
-      id: -1428298122893021244,
+      id: -(1428298 * 1000000000000 + 122893021244),
       name: r'date15200',
       unique: false,
       replace: false,
@@ -177,7 +177,7 @@ const ActivitySchema = CollectionSchema(
       ],
     ),
     r'groupId210300': IndexSchema(
-      id: -5903386495188871263,
+      id: -(5903386 * 1000000000000 + 495188871263),
       name: r'groupId210300',
       unique: false,
       replace: false,

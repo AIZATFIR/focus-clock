@@ -73,6 +73,9 @@ class _DayPlannerViewState extends ConsumerState<DayPlannerView> {
         _titleController.text = task.title;
         _taskCategory = task.category;
         _taskColor = task.colorValue;
+        if (_parentGroupId == null) {
+          _category = EnergyCategory.fromKey('energy:deep_work');
+        }
       });
     });
     final date = ref.watch(currentDateProvider);
@@ -161,7 +164,7 @@ class _DayPlannerViewState extends ConsumerState<DayPlannerView> {
                       _start == null) ...[
                     const SizedBox(height: 8),
                     const Text(
-                      'Rencanakan malam/pagi. Bagi waktu → proyek → tindakan. Besok mulai Deep work.',
+                      'Rencanakan malam atau pagi: waktu → proyek → tindakan. Mulai dari Deep work.',
                       style: TextStyle(color: AppPalette.textDim, fontSize: 15),
                     ),
                   ],

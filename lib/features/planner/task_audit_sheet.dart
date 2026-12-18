@@ -24,6 +24,14 @@ class _TaskAuditSheetState extends ConsumerState<TaskAuditSheet> {
   String? _projectFilter;
   int? _colorFilter;
   bool _saving = false;
+  late DateTime _targetDate;
+
+  @override
+  void initState() {
+    super.initState();
+    final tomorrow = DateTime.now().add(const Duration(days: 1));
+    _targetDate = DateTime(tomorrow.year, tomorrow.month, tomorrow.day);
+  }
 
   @override
   void dispose() {
@@ -64,17 +72,38 @@ class _TaskAuditSheetState extends ConsumerState<TaskAuditSheet> {
     }
   }
 
-  void _schedule(Task task) {
-    if (task.date != null) {
-      ref.read(currentDateProvider.notifier).state = DateTime(
-        task.date!.year,
-        task.date!.month,
-        task.date!.day,
-      );
+  Future<void> _schedule(Task task) async {
+    try {
+      task.date = _targetDate;
+      task.updatedAt = DateTime.now();
+      await ref.read(taskRepoProvider).update(task);
+      if (!mounted) return;
+      ref.read(currentDateProvider.notifier).state = _targetDate;
+      ref.read(schedulingTaskProvider.notifier).state = task;
+      HapticFeedback.selectionClick();
+      Navigator.of(context).pop();
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Belum bisa dijadwalkan. Coba lagi.')),
+        );
+      }
     }
-    ref.read(schedulingTaskProvider.notifier).state = task;
-    HapticFeedback.selectionClick();
-    Navigator.of(context).pop();
+  }
+
+  Future<void> _chooseDate() async {
+    final today = DateTime.now();
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _targetDate,
+      firstDate: DateTime(today.year, today.month, today.day),
+      lastDate: DateTime(today.year + 3),
+      helpText: 'Pilih hari rencana',
+    );
+    if (picked == null || !mounted) return;
+    setState(
+      () => _targetDate = DateTime(picked.year, picked.month, picked.day),
+    );
   }
 
   Future<void> _edit(Task task) async {
@@ -136,10 +165,49 @@ class _TaskAuditSheetState extends ConsumerState<TaskAuditSheet> {
                 ],
               ),
               const Text(
-                'Set tanggal besok di planner, tandai langkah utama, lalu jadwalkan ke Deep work.',
+                'Pilih 1–3 tindakan utama. Tandai proyek dan warna, lalu susun blok waktu.',
                 style: TextStyle(color: AppPalette.textDim, fontSize: 15),
               ),
               const SizedBox(height: 18),
+              Wrap(
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  _AuditFilterChip(
+                    label: 'Hari ini',
+                    selected: _isToday(_targetDate),
+                    onTap: () => setState(() {
+                      final now = DateTime.now();
+                      _targetDate = DateTime(now.year, now.month, now.day);
+                    }),
+                  ),
+                  _AuditFilterChip(
+                    label: 'Besok',
+                    selected: _isTomorrow(_targetDate),
+                    onTap: () {
+                      final tomorrow = DateTime.now().add(
+                        const Duration(days: 1),
+                      );
+                      setState(
+                        () => _targetDate = DateTime(
+                          tomorrow.year,
+                          tomorrow.month,
+                          tomorrow.day,
+                        ),
+                      );
+                    },
+                  ),
+                  TextButton.icon(
+                    onPressed: _chooseDate,
+                    icon: const Icon(Icons.calendar_today_rounded, size: 17),
+                    label: Text(
+                      _isToday(_targetDate) || _isTomorrow(_targetDate)
+                          ? 'Tanggal'
+                          : '${_targetDate.day}/${_targetDate.month}/${_targetDate.year}',
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 4),
               TextField(
                 controller: _titleController,
                 textCapitalization: TextCapitalization.sentences,
@@ -410,6 +478,20 @@ class _TaskAuditSheetState extends ConsumerState<TaskAuditSheet> {
         ),
       ),
     );
+  }
+
+  bool _isToday(DateTime date) {
+    final now = DateTime.now();
+    return date.year == now.year &&
+        date.month == now.month &&
+        date.day == now.day;
+  }
+
+  bool _isTomorrow(DateTime date) {
+    final tomorrow = DateTime.now().add(const Duration(days: 1));
+    return date.year == tomorrow.year &&
+        date.month == tomorrow.month &&
+        date.day == tomorrow.day;
   }
 }
 
