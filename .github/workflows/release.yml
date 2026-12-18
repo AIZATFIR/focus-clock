@@ -127,6 +127,7 @@ jobs:
         run: |
           python3 tool/normalize_isar_web_ids.py
           flutter build web --release --no-wasm-dry-run
+          cp version.json build/web/version.json
           cd build/web && zip -r ../../Focus-Clock-Web.zip .
       - name: Upload Web Artifact
         uses: actions/upload-artifact@v4

@@ -17,3 +17,4 @@ flutter config --enable-web --no-analytics
 python3 tool/normalize_isar_web_ids.py
 flutter pub get
 flutter build web --release -t lib/main.dart --no-wasm-dry-run
+cp version.json build/web/version.json
