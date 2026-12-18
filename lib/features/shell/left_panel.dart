@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 
 import '../../core/theme.dart';
+import '../../core/task_symbols.dart';
 import '../../core/time_math.dart';
 import '../../models/task.dart';
 import '../../models/activity.dart';
@@ -913,6 +914,15 @@ class _LeftPanelState extends ConsumerState<LeftPanel> {
         visualDensity: VisualDensity.compact,
         dense: true,
         contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 0),
+        leading: TaskSymbols.fromKey(task.symbolKey) == null
+            ? null
+            : Icon(
+                TaskSymbols.fromKey(task.symbolKey)!.icon,
+                color: task.colorValue == null
+                    ? AppPalette.accent
+                    : Color(task.colorValue!),
+                size: 18,
+              ),
         title: Text(
           task.title,
           style: TextStyle(

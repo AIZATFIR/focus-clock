@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme.dart';
+import '../../core/task_symbols.dart';
 import '../../core/time_math.dart';
 import '../../models/activity.dart';
 import '../../models/task.dart';
@@ -28,6 +29,7 @@ class _DayPlannerViewState extends ConsumerState<DayPlannerView> {
   final _taskCategoryController = TextEditingController();
   String? _taskCategory;
   int? _taskColor;
+  String? _taskSymbolKey;
   EnergyCategory? _category;
   String? _parentGroupId;
   Map<AmPmHalf, int> _parentActivityIds = const {};
@@ -50,6 +52,7 @@ class _DayPlannerViewState extends ConsumerState<DayPlannerView> {
       _titleController.text = task.title;
       _taskCategory = task.category;
       _taskColor = task.colorValue;
+      _taskSymbolKey = task.symbolKey;
     }
   }
 
@@ -73,6 +76,7 @@ class _DayPlannerViewState extends ConsumerState<DayPlannerView> {
         _titleController.text = task.title;
         _taskCategory = task.category;
         _taskColor = task.colorValue;
+        _taskSymbolKey = task.symbolKey;
         if (_parentGroupId == null) {
           _category = EnergyCategory.fromKey('energy:deep_work');
         }
@@ -152,6 +156,7 @@ class _DayPlannerViewState extends ConsumerState<DayPlannerView> {
                               _titleController.clear();
                               _taskCategory = null;
                               _taskColor = null;
+                              _taskSymbolKey = null;
                             });
                           },
                           icon: const Icon(Icons.close_rounded, size: 20),
@@ -316,7 +321,8 @@ class _DayPlannerViewState extends ConsumerState<DayPlannerView> {
                         child: TextButton.icon(
                           onPressed: _chooseTaskCategory,
                           icon: Icon(
-                            Icons.sell_outlined,
+                            TaskSymbols.fromKey(_taskSymbolKey)?.icon ??
+                                Icons.sell_outlined,
                             size: 18,
                             color: _taskColor == null
                                 ? AppPalette.textDim
@@ -992,6 +998,7 @@ class _DayPlannerViewState extends ConsumerState<DayPlannerView> {
         _noteController.clear();
         _taskCategory = taskToSchedule?.category;
         _taskColor = taskToSchedule?.colorValue;
+        _taskSymbolKey = taskToSchedule?.symbolKey;
         _showTaskDetails = false;
       });
     } catch (error) {
@@ -1038,6 +1045,7 @@ class _DayPlannerViewState extends ConsumerState<DayPlannerView> {
             : editedDescription
         ..category = _taskCategory
         ..colorValue = _taskColor
+        ..symbolKey = _taskSymbolKey
         ..activityId = _parentActivityIds[half]
         ..date = dateOnly(date)
         ..ampmHalf = half
@@ -1077,6 +1085,7 @@ class _DayPlannerViewState extends ConsumerState<DayPlannerView> {
       _noteController.clear();
       _taskCategory = null;
       _taskColor = null;
+      _taskSymbolKey = null;
       _showTaskDetails = false;
     });
   }
@@ -1097,6 +1106,7 @@ class _DayPlannerViewState extends ConsumerState<DayPlannerView> {
       _noteController.clear();
       _taskCategory = null;
       _taskColor = null;
+      _taskSymbolKey = null;
       _showTaskDetails = false;
     });
   }
@@ -1145,6 +1155,7 @@ class _DayPlannerViewState extends ConsumerState<DayPlannerView> {
       _titleController.text = pendingTask?.title ?? '';
       _taskCategory = pendingTask?.category;
       _taskColor = pendingTask?.colorValue;
+      _taskSymbolKey = pendingTask?.symbolKey;
       _locationController.clear();
       _noteController.clear();
       _showTaskDetails = false;
@@ -1179,15 +1190,18 @@ class _DayPlannerViewState extends ConsumerState<DayPlannerView> {
     final existingTasks = await ref.read(taskRepoProvider).getAll();
     if (!mounted) return;
     final projectColors = <String, int?>{};
+    final projectSymbols = <String, String?>{};
     for (final task in existingTasks) {
       final project = task.category?.trim();
       if (project != null && project.isNotEmpty) {
         projectColors.putIfAbsent(project, () => task.colorValue);
+        projectSymbols.putIfAbsent(project, () => task.symbolKey);
       }
     }
     final projects = projectColors.keys.toList()..sort();
     var color = _taskColor;
-    final result = await showDialog<(String?, int?)?>(
+    var symbolKey = _taskSymbolKey;
+    final result = await showDialog<(String?, int?, String?)?>(
       context: context,
       builder: (context) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
@@ -1219,6 +1233,7 @@ class _DayPlannerViewState extends ConsumerState<DayPlannerView> {
                             onSelected: (_) => setDialogState(() {
                               _taskCategoryController.text = project;
                               color = projectColors[project];
+                              symbolKey = projectSymbols[project];
                             }),
                           ),
                       ],
@@ -1227,64 +1242,60 @@ class _DayPlannerViewState extends ConsumerState<DayPlannerView> {
                 ),
               ],
               const SizedBox(height: 16),
-              Wrap(
-                spacing: 10,
-                children:
-                    [
-                          null,
-                          0xFF74A9C8,
-                          0xFF8FAF86,
-                          0xFFE0A66B,
-                          0xFFC98787,
-                          0xFFA894C4,
-                          0xFF9B9A92,
-                        ]
-                        .map(
-                          (value) => GestureDetector(
-                            onTap: () => setDialogState(() => color = value),
-                            child: Container(
-                              width: 28,
-                              height: 28,
-                              decoration: BoxDecoration(
-                                color: value == null
-                                    ? AppPalette.card
-                                    : Color(value),
-                                shape: BoxShape.circle,
-                                border: Border.all(
-                                  color: color == value
-                                      ? AppPalette.text
-                                      : AppPalette.stroke,
-                                  width: color == value ? 2 : 1,
-                                ),
-                              ),
-                              child: value == null
-                                  ? const Icon(
-                                      Icons.block,
-                                      size: 15,
-                                      color: AppPalette.textDim,
-                                    )
-                                  : null,
-                            ),
-                          ),
-                        )
-                        .toList(),
+              Row(
+                children: [
+                  Container(
+                    width: 22,
+                    height: 22,
+                    decoration: BoxDecoration(
+                      color: color == null ? AppPalette.stroke : Color(color!),
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                  TextButton.icon(
+                    onPressed: () async {
+                      final picked = await showTaskColorPicker(
+                        context,
+                        currentColor: color,
+                      );
+                      if (picked != null) {
+                        setDialogState(() => color = picked);
+                      }
+                    },
+                    icon: const Icon(Icons.palette_outlined, size: 18),
+                    label: const Text('Warna'),
+                  ),
+                  if (color != null)
+                    IconButton(
+                      tooltip: 'Hapus warna',
+                      onPressed: () => setDialogState(() => color = null),
+                      icon: const Icon(Icons.close_rounded, size: 18),
+                    ),
+                ],
               ),
               TextButton.icon(
                 onPressed: () async {
-                  final picked = await showTaskColorPicker(
+                  final picked = await showTaskSymbolPicker(
                     context,
-                    currentColor: color,
+                    currentKey: symbolKey,
                   );
-                  if (picked != null) setDialogState(() => color = picked);
+                  if (picked != null) {
+                    setDialogState(
+                      () => symbolKey = picked.isEmpty ? null : picked,
+                    );
+                  }
                 },
-                icon: const Icon(Icons.palette_outlined, size: 18),
-                label: const Text('Pilih warna'),
+                icon: Icon(
+                  TaskSymbols.fromKey(symbolKey)?.icon ??
+                      Icons.add_circle_outline_rounded,
+                ),
+                label: Text(TaskSymbols.fromKey(symbolKey)?.label ?? 'Simbol'),
               ),
             ],
           ),
           actions: [
             TextButton(
-              onPressed: () => Navigator.pop(context, ('', null)),
+              onPressed: () => Navigator.pop(context, ('', null, null)),
               child: const Text('Tanpa proyek'),
             ),
             TextButton(
@@ -1295,6 +1306,7 @@ class _DayPlannerViewState extends ConsumerState<DayPlannerView> {
               onPressed: () => Navigator.pop(context, (
                 _taskCategoryController.text.trim(),
                 color,
+                symbolKey,
               )),
               child: const Text('Pakai'),
             ),
@@ -1306,6 +1318,7 @@ class _DayPlannerViewState extends ConsumerState<DayPlannerView> {
     setState(() {
       _taskCategory = result.$1?.isEmpty == true ? null : result.$1;
       _taskColor = result.$2;
+      _taskSymbolKey = result.$3;
     });
   }
 

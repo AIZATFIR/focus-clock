@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme.dart';
+import '../../core/task_symbols.dart';
 import '../../models/task.dart';
 import '../../providers/providers.dart';
 import '../shell/task_color_picker.dart';
@@ -19,6 +20,7 @@ class _TaskAuditSheetState extends ConsumerState<TaskAuditSheet> {
   final _titleController = TextEditingController();
   final _projectController = TextEditingController();
   int? _newColor;
+  String? _newSymbolKey;
   bool _newTaskIsMain = false;
   bool _mainOnly = false;
   String? _projectFilter;
@@ -50,15 +52,14 @@ class _TaskAuditSheetState extends ConsumerState<TaskAuditSheet> {
           ? null
           : _projectController.text.trim()
       ..colorValue = _newColor
+      ..symbolKey = _newSymbolKey
       ..importance = _newTaskIsMain ? 1 : 0
       ..date = DateTime(_targetDate.year, _targetDate.month, _targetDate.day)
       ..createdAt = DateTime.now();
     try {
       await ref.read(taskRepoProvider).add(task);
       _titleController.clear();
-      _projectController.clear();
       setState(() {
-        _newColor = null;
         _newTaskIsMain = false;
       });
       HapticFeedback.lightImpact();
@@ -261,6 +262,27 @@ class _TaskAuditSheetState extends ConsumerState<TaskAuditSheet> {
                     ),
                   ),
                   IconButton(
+                    tooltip: 'Simbol task',
+                    onPressed: () async {
+                      final picked = await showTaskSymbolPicker(
+                        context,
+                        currentKey: _newSymbolKey,
+                      );
+                      if (picked != null && mounted) {
+                        setState(
+                          () => _newSymbolKey = picked.isEmpty ? null : picked,
+                        );
+                      }
+                    },
+                    icon: Icon(
+                      TaskSymbols.fromKey(_newSymbolKey)?.icon ??
+                          Icons.add_circle_outline_rounded,
+                      color: _newSymbolKey == null
+                          ? AppPalette.textDim
+                          : AppPalette.accent,
+                    ),
+                  ),
+                  IconButton(
                     tooltip: 'Warna task',
                     onPressed: () async {
                       final picked = await showTaskColorPicker(
@@ -278,6 +300,12 @@ class _TaskAuditSheetState extends ConsumerState<TaskAuditSheet> {
                           : Color(_newColor!),
                     ),
                   ),
+                  if (_newColor != null)
+                    IconButton(
+                      tooltip: 'Hapus warna',
+                      onPressed: () => setState(() => _newColor = null),
+                      icon: const Icon(Icons.close_rounded, size: 18),
+                    ),
                   IconButton.filledTonal(
                     tooltip: 'Tambah task',
                     onPressed: _saving ? null : _addTask,
@@ -367,6 +395,7 @@ class _TaskAuditSheetState extends ConsumerState<TaskAuditSheet> {
                         separatorBuilder: (_, _) => const SizedBox(height: 4),
                         itemBuilder: (context, index) {
                           final task = visible[index];
+                          final symbol = TaskSymbols.fromKey(task.symbolKey);
                           final unscheduled =
                               task.startMinute == null ||
                               task.endMinute == null;
@@ -393,6 +422,16 @@ class _TaskAuditSheetState extends ConsumerState<TaskAuditSheet> {
                                         borderRadius: BorderRadius.circular(3),
                                       ),
                                     ),
+                                    if (symbol != null) ...[
+                                      const SizedBox(width: 8),
+                                      Icon(
+                                        symbol.icon,
+                                        color: task.colorValue == null
+                                            ? AppPalette.textDim
+                                            : Color(task.colorValue!),
+                                        size: 20,
+                                      ),
+                                    ],
                                     const SizedBox(width: 12),
                                     Expanded(
                                       child: Column(

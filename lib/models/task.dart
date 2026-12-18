@@ -21,6 +21,7 @@ class Task {
   /// Optional user-defined task audit category and visual tag.
   String? category;
   int? colorValue;
+  String? symbolKey;
 
   /// 0 = low, 1 = high
   short importance = 0;

@@ -734,6 +734,7 @@ class FocusCloudSyncService {
         'location',
         'category',
         'colorValue',
+        'symbolKey',
         'activitySyncId',
         'startMinute',
         'endMinute',
@@ -807,6 +808,7 @@ class FocusCloudSyncService {
       'location': description.$1,
       'category': item.category,
       'colorValue': item.colorValue,
+      'symbolKey': item.symbolKey,
       'importance': item.importance,
       'deadline': item.deadline == null ? null : _date(item.deadline!),
       'isCompleted': item.isCompleted,
@@ -895,6 +897,7 @@ class FocusCloudSyncService {
       ..description = combinedDescription.isEmpty ? null : combinedDescription
       ..category = payload['category'] as String?
       ..colorValue = (payload['colorValue'] as num?)?.toInt()
+      ..symbolKey = payload['symbolKey'] as String?
       ..importance = (payload['importance'] as num).toInt()
       ..deadline = payload['deadline'] == null
           ? null

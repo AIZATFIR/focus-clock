@@ -8,6 +8,7 @@ import 'package:uuid/uuid.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/theme.dart';
+import '../../../core/task_symbols.dart';
 import '../../../core/time_math.dart';
 import '../../../models/activity.dart';
 import '../../../widgets/activity_icon.dart';
@@ -40,6 +41,7 @@ class _FocusSessionViewState extends ConsumerState<FocusSessionView>
   bool _isPaused = false;
   String? _currentTaskTitle;
   String? _currentTaskCategory;
+  String? _currentTaskSymbolKey;
   int? _lastTaskMinute;
   bool _isCompleted = false;
   String? _selectedReflection;
@@ -120,6 +122,8 @@ class _FocusSessionViewState extends ConsumerState<FocusSessionView>
           : _currentTaskTitle == null
           ? 'Pilih satu tindakan'
           : [
+              if (TaskSymbols.fromKey(_currentTaskSymbolKey) case final symbol?)
+                symbol.label,
               if (_currentTaskCategory?.isNotEmpty == true)
                 _currentTaskCategory!,
               _currentTaskTitle!,
@@ -148,6 +152,7 @@ class _FocusSessionViewState extends ConsumerState<FocusSessionView>
       _currentTaskCategory = category == null || category.isEmpty
           ? null
           : category;
+      _currentTaskSymbolKey = task?.symbolKey;
     });
     _syncNotification();
   }
@@ -513,16 +518,32 @@ class _FocusSessionViewState extends ConsumerState<FocusSessionView>
         ),
         if (_currentTaskTitle != null) ...[
           const SizedBox(height: 12),
-          Text(
-            [
-              if (_currentTaskCategory?.isNotEmpty == true)
-                _currentTaskCategory!,
-              _currentTaskTitle!,
-            ].join(' · '),
-            maxLines: 2,
-            textAlign: TextAlign.center,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(color: AppPalette.textDim, fontSize: 18),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (TaskSymbols.fromKey(_currentTaskSymbolKey)
+                  case final symbol?) ...[
+                Icon(symbol.icon, color: AppPalette.accent, size: 20),
+                const SizedBox(width: 8),
+              ],
+              Flexible(
+                child: Text(
+                  [
+                    if (_currentTaskCategory?.isNotEmpty == true)
+                      _currentTaskCategory!,
+                    _currentTaskTitle!,
+                  ].join(' · '),
+                  maxLines: 2,
+                  textAlign: TextAlign.center,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: AppPalette.textDim,
+                    fontSize: 18,
+                  ),
+                ),
+              ),
+            ],
           ),
         ],
         const SizedBox(height: 36),
@@ -656,6 +677,8 @@ class _FocusSessionViewState extends ConsumerState<FocusSessionView>
         ? (1.0 - (_remainingSeconds / _totalSeconds)).clamp(0.0, 1.0)
         : 0.0;
     final taskLabel = [
+      if (TaskSymbols.fromKey(_currentTaskSymbolKey) case final symbol?)
+        symbol.label,
       if (_currentTaskCategory?.isNotEmpty == true) _currentTaskCategory!,
       if (_currentTaskTitle?.isNotEmpty == true) _currentTaskTitle!,
     ].join(' · ');

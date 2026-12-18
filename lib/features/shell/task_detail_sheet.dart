@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/theme.dart';
+import '../../core/task_symbols.dart';
 import '../../core/time_math.dart';
 import '../../models/task.dart';
 import '../../providers/providers.dart';
@@ -136,56 +137,63 @@ class _TaskDetailSheetState extends ConsumerState<_TaskDetailSheet> {
               ),
             ),
             const SizedBox(height: 12),
-            Wrap(
-              spacing: 10,
-              children:
-                  [
-                        0xFF74A9C8,
-                        0xFF8FAF86,
-                        0xFFE0A66B,
-                        0xFFC98787,
-                        0xFFA894C4,
-                        0xFF9B9A92,
-                      ]
-                      .map(
-                        (value) => GestureDetector(
-                          onTap: () async {
-                            widget.task.colorValue =
-                                widget.task.colorValue == value ? null : value;
-                            await _saveChanges();
-                            setState(() {});
-                          },
-                          child: Container(
-                            width: 30,
-                            height: 30,
-                            decoration: BoxDecoration(
-                              color: Color(value),
-                              shape: BoxShape.circle,
-                              border: Border.all(
-                                color: widget.task.colorValue == value
-                                    ? AppPalette.text
-                                    : AppPalette.stroke,
-                                width: widget.task.colorValue == value ? 3 : 1,
-                              ),
-                            ),
-                          ),
-                        ),
-                      )
-                      .toList(),
+            Row(
+              children: [
+                Container(
+                  width: 22,
+                  height: 22,
+                  decoration: BoxDecoration(
+                    color: widget.task.colorValue == null
+                        ? AppPalette.stroke
+                        : Color(widget.task.colorValue!),
+                    shape: BoxShape.circle,
+                  ),
+                ),
+                TextButton.icon(
+                  onPressed: () async {
+                    final picked = await showTaskColorPicker(
+                      context,
+                      currentColor: widget.task.colorValue,
+                    );
+                    if (picked == null || !mounted) return;
+                    widget.task.colorValue = picked;
+                    await _saveChanges();
+                    if (mounted) setState(() {});
+                  },
+                  icon: const Icon(Icons.palette_outlined, size: 18),
+                  label: const Text('Warna'),
+                ),
+                if (widget.task.colorValue != null)
+                  IconButton(
+                    tooltip: 'Hapus warna',
+                    onPressed: () async {
+                      widget.task.colorValue = null;
+                      await _saveChanges();
+                      if (mounted) setState(() {});
+                    },
+                    icon: const Icon(Icons.close_rounded, size: 18),
+                  ),
+              ],
             ),
             TextButton.icon(
               onPressed: () async {
-                final picked = await showTaskColorPicker(
+                final picked = await showTaskSymbolPicker(
                   context,
-                  currentColor: widget.task.colorValue,
+                  currentKey: widget.task.symbolKey,
                 );
-                if (picked == null) return;
-                widget.task.colorValue = picked;
+                if (picked == null || !mounted) return;
+                widget.task.symbolKey = picked.isEmpty ? null : picked;
                 await _saveChanges();
                 if (mounted) setState(() {});
               },
-              icon: const Icon(Icons.palette_outlined, size: 18),
-              label: const Text('Pilih warna'),
+              icon: Icon(
+                TaskSymbols.fromKey(widget.task.symbolKey)?.icon ??
+                    Icons.add_circle_outline_rounded,
+                size: 18,
+              ),
+              label: Text(
+                TaskSymbols.fromKey(widget.task.symbolKey)?.label ?? 'Simbol',
+              ),
             ),
             if (widget.task.startMinute != null &&
                 widget.task.endMinute != null) ...[
