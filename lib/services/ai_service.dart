@@ -790,7 +790,9 @@ PANGGILAN TOOL AUTOMATION:
     final referencesUnsupported =
         message.contains('unsupported') ||
         message.contains('not support') ||
+        message.contains('supports tool') ||
         message.contains('unavailable') ||
+        message.contains('disabled') ||
         message.contains('invalid parameter');
     return referencesToolCalling && referencesUnsupported;
   }
