@@ -1,4 +1,5 @@
 import 'package:isar/isar.dart';
+import 'package:uuid/uuid.dart';
 import '../core/time_math.dart';
 
 part 'activity.g.dart';
@@ -7,6 +8,10 @@ part 'activity.g.dart';
 @Name('Activity81850')
 class Activity {
   Id id = Isar.autoIncrement;
+
+  @Index()
+  String syncId = const Uuid().v4();
+  int syncRevision = 0;
 
   int? presetId;
   String? iconKey; // emoji from preset
@@ -48,6 +53,8 @@ class Activity {
 
   /// Whether this activity has been completed.
   bool isCompleted = false;
+
+  int actualDurationSeconds = 0;
 
   /// Whether this activity is locked against accidental edit/drag/delete.
   bool isLocked = false;

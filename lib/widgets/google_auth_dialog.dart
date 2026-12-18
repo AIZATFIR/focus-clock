@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/theme.dart';
 import '../services/firebase_sync_service.dart';
+import '../services/focus_cloud_sync_service.dart';
 
 Future<void> showGoogleAccountDialog(BuildContext context, WidgetRef ref) async {
   SystemSound.play(SystemSoundType.click);
@@ -24,7 +25,81 @@ class _GoogleAccountModal extends ConsumerStatefulWidget {
 
 class _GoogleAccountModalState extends ConsumerState<_GoogleAccountModal> {
   bool _isLoading = false;
+  bool _syncActivities = false;
+  bool _syncTasks = false;
+  bool _syncPreferencesLoading = false;
+  String? _syncPreferencesUid;
+  String? _syncStatus;
   String? _errorMessage;
+
+  @override
+  void initState() {
+    super.initState();
+    final user = ref.read(firebaseSyncServiceProvider).currentUser;
+    if (user != null && !user.isAnonymous) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _loadSyncPreferences(user.uid);
+      });
+    }
+  }
+
+  Future<void> _loadSyncPreferences(String uid) async {
+    if (_syncPreferencesLoading || _syncPreferencesUid == uid) return;
+    setState(() => _syncPreferencesLoading = true);
+    try {
+      final enabled = await ref.read(focusCloudSyncServiceProvider).enabledScopes();
+      if (!mounted) return;
+      setState(() {
+        _syncActivities = enabled.contains('activity');
+        _syncTasks = enabled.contains('task');
+        _syncPreferencesUid = uid;
+      });
+    } catch (error) {
+      if (mounted) setState(() => _errorMessage = error.toString());
+    } finally {
+      if (mounted) setState(() => _syncPreferencesLoading = false);
+    }
+  }
+
+  Future<void> _setSyncScope(String scope, bool enabled) async {
+    setState(() {
+      _isLoading = true;
+      _errorMessage = null;
+      _syncStatus = null;
+    });
+    try {
+      await ref.read(focusCloudSyncServiceProvider).setScopeConsent(scope, enabled);
+      if (!mounted) return;
+      setState(() {
+        if (scope == 'activity') _syncActivities = enabled;
+        if (scope == 'task') _syncTasks = enabled;
+      });
+    } catch (error) {
+      if (mounted) setState(() => _errorMessage = error.toString());
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
+  }
+
+  Future<void> _syncNow() async {
+    setState(() {
+      _isLoading = true;
+      _errorMessage = null;
+      _syncStatus = null;
+    });
+    try {
+      final result = await ref.read(focusCloudSyncServiceProvider).syncNow();
+      if (!mounted) return;
+      setState(() {
+        _syncStatus = '${result.uploaded} dikirim · ${result.downloaded} diterima · '
+            '${result.conflicts} konflik; data lokal tidak ditimpa';
+      });
+    } catch (error) {
+      if (mounted) setState(() => _errorMessage = error.toString());
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
+  }
 
   Future<void> _handleGoogleSignIn() async {
     SystemSound.play(SystemSoundType.click);
@@ -40,6 +115,7 @@ class _GoogleAccountModalState extends ConsumerState<_GoogleAccountModal> {
       final user = cred?.user ?? syncService.currentUser;
 
       if (user != null) {
+        await _loadSyncPreferences(user.uid);
         final email = user.email ?? '';
         if (mounted) {
           setState(() => _isLoading = false);
@@ -105,12 +181,20 @@ class _GoogleAccountModalState extends ConsumerState<_GoogleAccountModal> {
   Widget build(BuildContext context) {
     final user = ref.watch(authStateChangesProvider).valueOrNull ?? ref.watch(firebaseSyncServiceProvider).currentUser;
     final signedIn = user != null && (user.email?.isNotEmpty ?? false);
+    if (signedIn && _syncPreferencesUid != user.uid && !_syncPreferencesLoading) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _loadSyncPreferences(user.uid);
+      });
+    }
 
     return Dialog(
       backgroundColor: Colors.transparent,
       insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 460),
+        constraints: BoxConstraints(
+          maxWidth: 460,
+          maxHeight: MediaQuery.sizeOf(context).height * .9,
+        ),
         child: Container(
           decoration: BoxDecoration(
             color: AppPalette.card,
@@ -141,7 +225,9 @@ class _GoogleAccountModalState extends ConsumerState<_GoogleAccountModal> {
                 ),
               ),
 
-              Padding(
+              Expanded(
+                child: SingleChildScrollView(
+                  child: Padding(
                 padding: const EdgeInsets.all(24),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -270,10 +356,52 @@ class _GoogleAccountModalState extends ConsumerState<_GoogleAccountModal> {
                       ),
                       const SizedBox(height: 16),
                       const Text(
-                        'Aktivitas tersimpan di Firestore dan tersedia di perangkat lain.',
+                        'Pilih jenis data; hanya pilihan aktif yang disinkronkan.',
                         style: TextStyle(fontSize: 12, color: AppPalette.textDim, height: 1.4),
                       ),
-                      const SizedBox(height: 24),
+                      const SizedBox(height: 8),
+                      SwitchListTile.adaptive(
+                        contentPadding: EdgeInsets.zero,
+                        dense: true,
+                        title: const Text('Jadwal', style: TextStyle(color: AppPalette.text, fontSize: 14)),
+                        subtitle: const Text('Blok waktu dan aktivitas', style: TextStyle(color: AppPalette.textDim, fontSize: 11)),
+                        value: _syncActivities,
+                        onChanged: _isLoading || _syncPreferencesLoading
+                            ? null
+                            : (value) => _setSyncScope('activity', value),
+                      ),
+                      SwitchListTile.adaptive(
+                        contentPadding: EdgeInsets.zero,
+                        dense: true,
+                        title: const Text('Task', style: TextStyle(color: AppPalette.text, fontSize: 14)),
+                        subtitle: const Text('Task, kategori, dan warna', style: TextStyle(color: AppPalette.textDim, fontSize: 11)),
+                        value: _syncTasks,
+                        onChanged: _isLoading || _syncPreferencesLoading
+                            ? null
+                            : (value) => _setSyncScope('task', value),
+                      ),
+                      if (_errorMessage != null) ...[
+                        const SizedBox(height: 8),
+                        Text(_errorMessage!, style: const TextStyle(color: AppPalette.danger, fontSize: 12)),
+                      ],
+                      if (_syncStatus != null) ...[
+                        const SizedBox(height: 8),
+                        Text(_syncStatus!, style: const TextStyle(color: AppPalette.textDim, fontSize: 12)),
+                      ],
+                      const SizedBox(height: 8),
+                      SizedBox(
+                        width: double.infinity,
+                        child: OutlinedButton.icon(
+                          onPressed: _isLoading || (!_syncActivities && !_syncTasks)
+                              ? null
+                              : _syncNow,
+                          icon: _isLoading
+                              ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                              : const Icon(Icons.sync_rounded, size: 18),
+                          label: const Text('Sinkronkan sekarang'),
+                        ),
+                      ),
+                      const SizedBox(height: 8),
                       Row(
                         children: [
                           OutlinedButton.icon(
@@ -300,7 +428,7 @@ class _GoogleAccountModalState extends ConsumerState<_GoogleAccountModal> {
                       ),
                     ] else ...[
                       const Text(
-                        'Hubungkan akun Google untuk menyinkronkan aktivitas di perangkat lain:',
+                        'Masuk opsional. Pilih jenis data sebelum menyinkronkan perangkat.',
                         style: TextStyle(fontSize: 13, color: AppPalette.text, height: 1.4),
                       ),
                       const SizedBox(height: 16),
@@ -317,7 +445,7 @@ class _GoogleAccountModalState extends ConsumerState<_GoogleAccountModal> {
                       ),
                       const SizedBox(height: 8),
                       const _ScopeItem(title: 'Google sign-in untuk akun Focus Clock'),
-                      const _ScopeItem(title: 'Aktivitas disimpan di Cloud Firestore'),
+                      const _ScopeItem(title: 'Data tidak dikirim sebelum kamu memilih'),
                       
                       if (_errorMessage != null) ...[
                         const SizedBox(height: 12),
@@ -366,6 +494,8 @@ class _GoogleAccountModalState extends ConsumerState<_GoogleAccountModal> {
                       ),
                     ],
                   ],
+                ),
+                  ),
                 ),
               ),
             ],

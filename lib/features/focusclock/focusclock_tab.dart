@@ -15,7 +15,6 @@ import '../planner/day_planner_view.dart';
 import '../presets/presets_tab.dart';
 import '../../widgets/command_palette.dart';
 import '../../widgets/hotkeys_modal.dart';
-import '../../services/firebase_sync_service.dart';
 import 'analog_clock_face.dart';
 import 'quick_activity_factory.dart';
 import 'widgets/now_next_card.dart';
@@ -874,10 +873,6 @@ class _FocusClockTabState extends ConsumerState<FocusClockTab>
 
     final lead = ref.read(settingsProvider).valueOrNull?.notifLeadMinutes ?? 1;
     await ref.read(activityRepoProvider).upsert(activity, notifLeadMinutes: lead);
-    try {
-      ref.read(firebaseSyncServiceProvider).syncActivity(activity);
-    } catch (_) {}
-
     HapticFeedback.mediumImpact();
   }
 
@@ -1201,9 +1196,6 @@ class _FocusClockTabState extends ConsumerState<FocusClockTab>
       );
       final lead = ref.read(settingsProvider).valueOrNull?.notifLeadMinutes ?? 1;
       await ref.read(activityRepoProvider).upsert(activity, notifLeadMinutes: lead);
-      try {
-        ref.read(firebaseSyncServiceProvider).syncActivity(activity);
-      } catch (_) {}
     } else if (result == 'custom') {
       final duration = end24 - start24;
       final activity = Activity()
@@ -1286,9 +1278,6 @@ class _FocusClockTabState extends ConsumerState<FocusClockTab>
 
     final lead = ref.read(settingsProvider).valueOrNull?.notifLeadMinutes ?? 1;
     await ref.read(activityRepoProvider).upsert(activity, notifLeadMinutes: lead);
-    try {
-      ref.read(firebaseSyncServiceProvider).syncActivity(activity);
-    } catch (_) {}
     HapticFeedback.lightImpact();
   }
 
@@ -1351,9 +1340,6 @@ class _FocusClockTabState extends ConsumerState<FocusClockTab>
     a.endMinute = dbEnd;
     a.ampmHalf = dbHalf;
     await ref.read(activityRepoProvider).upsert(a, notifLeadMinutes: leadMinutes);
-    try {
-      ref.read(firebaseSyncServiceProvider).syncActivity(a);
-    } catch (_) {}
     
     _draggingActivity = null;
     _dragStartNotifier.value = null;

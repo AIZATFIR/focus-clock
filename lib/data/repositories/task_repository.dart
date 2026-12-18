@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:isar/isar.dart';
+import 'package:uuid/uuid.dart';
 
 import '../../core/time_math.dart';
 import '../storage/fallback_storage.dart';
@@ -59,6 +60,8 @@ class TaskRepository {
 
   Map<String, Object?> _taskToJson(Task task) => {
     'id': task.id,
+    'syncId': task.syncId,
+    'syncRevision': task.syncRevision,
     'title': task.title,
     'description': task.description,
     'category': task.category,
@@ -69,6 +72,7 @@ class TaskRepository {
     'createdAt': task.createdAt.toIso8601String(),
     'updatedAt': task.updatedAt?.toIso8601String(),
     'activityId': task.activityId,
+    'activitySyncId': task.activitySyncId,
     'startMinute': task.startMinute,
     'endMinute': task.endMinute,
     'date': task.date?.toIso8601String(),
@@ -88,6 +92,8 @@ class TaskRepository {
     }
     return Task()
       ..id = value['id'] as int
+      ..syncId = value['syncId'] as String? ?? const Uuid().v4()
+      ..syncRevision = (value['syncRevision'] as num?)?.toInt() ?? 0
       ..title = value['title'] as String
       ..description = value['description'] as String?
       ..category = value['category'] as String?
@@ -98,6 +104,7 @@ class TaskRepository {
       ..createdAt = DateTime.parse(value['createdAt'] as String)
       ..updatedAt = date('updatedAt')
       ..activityId = value['activityId'] as int?
+      ..activitySyncId = value['activitySyncId'] as String?
       ..startMinute = value['startMinute'] as int?
       ..endMinute = value['endMinute'] as int?
       ..date = date('date')
@@ -113,6 +120,28 @@ class TaskRepository {
     final result = List<Task>.of(_memoryTasks)
       ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
     return List.unmodifiable(result);
+  }
+
+  /// Stores a cloud copy without changing its source timestamps.
+  Future<int> putSynced(Task task) async {
+    if (isar != null) {
+      return isar!.writeTxn(() => isar!.tasks.put(task));
+    }
+    await _ensureMemoryLoaded();
+    if (task.id == Isar.autoIncrement || task.id <= 0) {
+      task.id = _memoryIdCounter++;
+    } else if (task.id >= _memoryIdCounter) {
+      _memoryIdCounter = task.id + 1;
+    }
+    final index = _memoryTasks.indexWhere((item) => item.id == task.id);
+    if (index < 0) {
+      _memoryTasks.add(task);
+    } else {
+      _memoryTasks[index] = task;
+    }
+    await _persistMemory();
+    _memController.add(null);
+    return task.id;
   }
 
   Stream<List<Task>> watchAll() {

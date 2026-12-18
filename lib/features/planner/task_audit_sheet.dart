@@ -19,6 +19,8 @@ class _TaskAuditSheetState extends ConsumerState<TaskAuditSheet> {
   final _titleController = TextEditingController();
   final _projectController = TextEditingController();
   int? _newColor;
+  bool _newTaskIsMain = false;
+  bool _mainOnly = false;
   String? _projectFilter;
   int? _colorFilter;
   bool _saving = false;
@@ -40,12 +42,16 @@ class _TaskAuditSheetState extends ConsumerState<TaskAuditSheet> {
           ? null
           : _projectController.text.trim()
       ..colorValue = _newColor
+      ..importance = _newTaskIsMain ? 1 : 0
       ..createdAt = DateTime.now();
     try {
       await ref.read(taskRepoProvider).add(task);
       _titleController.clear();
       _projectController.clear();
-      setState(() => _newColor = null);
+      setState(() {
+        _newColor = null;
+        _newTaskIsMain = false;
+      });
       HapticFeedback.lightImpact();
     } catch (_) {
       if (mounted) {
@@ -80,7 +86,10 @@ class _TaskAuditSheetState extends ConsumerState<TaskAuditSheet> {
   Widget build(BuildContext context) {
     final allTasks = ref.watch(eisenhowerTasksProvider).valueOrNull ?? const [];
     final tasks = allTasks.where((task) => !task.isCompleted).toList()
-      ..sort((a, b) => a.createdAt.compareTo(b.createdAt));
+      ..sort((a, b) {
+        final mainFirst = b.importance.compareTo(a.importance);
+        return mainFirst != 0 ? mainFirst : a.createdAt.compareTo(b.createdAt);
+      });
     final projects =
         tasks
             .map((task) => task.category?.trim())
@@ -93,8 +102,8 @@ class _TaskAuditSheetState extends ConsumerState<TaskAuditSheet> {
         tasks.map((task) => task.colorValue).whereType<int>().toSet().toList()
           ..sort();
     final visible = tasks.where((task) {
-      return (_projectFilter == null ||
-              task.category?.trim() == _projectFilter) &&
+      return (!_mainOnly || task.importance == 1) &&
+          (_projectFilter == null || task.category?.trim() == _projectFilter) &&
           (_colorFilter == null || task.colorValue == _colorFilter);
     }).toList();
     final bottom = MediaQuery.viewInsetsOf(context).bottom;
@@ -127,7 +136,7 @@ class _TaskAuditSheetState extends ConsumerState<TaskAuditSheet> {
                 ],
               ),
               const Text(
-                'Pilih yang berdampak. Jadwalkan yang perlu kamu kerjakan sendiri.',
+                'Set tanggal besok di planner, tandai langkah utama, lalu jadwalkan ke Deep work.',
                 style: TextStyle(color: AppPalette.textDim, fontSize: 15),
               ),
               const SizedBox(height: 18),
@@ -168,6 +177,21 @@ class _TaskAuditSheetState extends ConsumerState<TaskAuditSheet> {
                     ),
                   ),
                   IconButton(
+                    tooltip: _newTaskIsMain
+                        ? 'Hapus dari utama'
+                        : 'Tandai utama',
+                    onPressed: () =>
+                        setState(() => _newTaskIsMain = !_newTaskIsMain),
+                    icon: Icon(
+                      _newTaskIsMain
+                          ? Icons.star_rounded
+                          : Icons.star_outline_rounded,
+                      color: _newTaskIsMain
+                          ? AppPalette.accent
+                          : AppPalette.textDim,
+                    ),
+                  ),
+                  IconButton(
                     tooltip: 'Warna task',
                     onPressed: () async {
                       final picked = await showTaskColorPicker(
@@ -193,11 +217,16 @@ class _TaskAuditSheetState extends ConsumerState<TaskAuditSheet> {
                 ],
               ),
               const SizedBox(height: 8),
-              if (projects.isNotEmpty || colors.isNotEmpty)
+              if (tasks.isNotEmpty)
                 SingleChildScrollView(
                   scrollDirection: Axis.horizontal,
                   child: Row(
                     children: [
+                      _AuditFilterChip(
+                        label: 'Utama',
+                        selected: _mainOnly,
+                        onTap: () => setState(() => _mainOnly = !_mainOnly),
+                      ),
                       if (projects.isNotEmpty) ...[
                         _AuditFilterChip(
                           label: 'Semua proyek',
@@ -310,6 +339,14 @@ class _TaskAuditSheetState extends ConsumerState<TaskAuditSheet> {
                                               fontSize: 18,
                                             ),
                                           ),
+                                          if (unscheduled)
+                                            const Text(
+                                              'Belum dijadwalkan',
+                                              style: TextStyle(
+                                                color: AppPalette.textDim,
+                                                fontSize: 13,
+                                              ),
+                                            ),
                                           if (task.category?.isNotEmpty == true)
                                             Text(
                                               task.category!,
@@ -321,6 +358,28 @@ class _TaskAuditSheetState extends ConsumerState<TaskAuditSheet> {
                                               ),
                                             ),
                                         ],
+                                      ),
+                                    ),
+                                    IconButton(
+                                      tooltip: task.importance == 1
+                                          ? 'Hapus dari utama'
+                                          : 'Tandai utama',
+                                      onPressed: () async {
+                                        task.importance = task.importance == 1
+                                            ? 0
+                                            : 1;
+                                        await ref
+                                            .read(taskRepoProvider)
+                                            .update(task);
+                                        if (mounted) setState(() {});
+                                      },
+                                      icon: Icon(
+                                        task.importance == 1
+                                            ? Icons.star_rounded
+                                            : Icons.star_outline_rounded,
+                                        color: task.importance == 1
+                                            ? AppPalette.accent
+                                            : AppPalette.textDim,
                                       ),
                                     ),
                                     IconButton(

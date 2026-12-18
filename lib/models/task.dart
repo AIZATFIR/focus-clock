@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:isar/isar.dart';
+import 'package:uuid/uuid.dart';
 import '../core/time_math.dart';
 
 part 'task.g.dart';
@@ -8,6 +9,10 @@ part 'task.g.dart';
 @Name('Task62620')
 class Task {
   Id id = Isar.autoIncrement;
+
+  @Index()
+  String syncId = const Uuid().v4();
+  int syncRevision = 0;
 
   late String title;
 
@@ -32,6 +37,8 @@ class Task {
 
   /// The ID of the Activity block this task is assigned to
   int? activityId;
+
+  String? activitySyncId;
 
   /// The start minute of this task within the clock face
   int? startMinute;

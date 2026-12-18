@@ -7,7 +7,6 @@ import '../../../core/time_math.dart';
 import '../../../models/activity.dart';
 import '../../../providers/providers.dart';
 import '../../../services/natural_intent_parser.dart';
-import '../../../services/firebase_sync_service.dart';
 import '../../../widgets/activity_icon.dart';
 import 'focus_session_view.dart';
 
@@ -73,10 +72,6 @@ class _NowNextCardState extends ConsumerState<NowNextCard> {
 
     final lead = ref.read(settingsProvider).valueOrNull?.notifLeadMinutes ?? 1;
     await ref.read(activityRepoProvider).upsert(activity, notifLeadMinutes: lead);
-
-    try {
-      ref.read(firebaseSyncServiceProvider).syncActivity(activity);
-    } catch (_) {}
 
     _intentCtrl.clear();
     _focusNode.unfocus();

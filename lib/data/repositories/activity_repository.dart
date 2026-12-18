@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:isar/isar.dart';
+import 'package:uuid/uuid.dart';
 
 import '../../core/time_math.dart';
 import '../../models/activity.dart';
@@ -65,6 +66,8 @@ class ActivityRepository {
 
   Map<String, Object?> _activityToJson(Activity a) => {
     'id': a.id,
+    'syncId': a.syncId,
+    'syncRevision': a.syncRevision,
     'presetId': a.presetId,
     'iconKey': a.iconKey,
     'title': a.title,
@@ -81,6 +84,7 @@ class ActivityRepository {
     'importance': a.importance,
     'deadline': a.deadline?.toIso8601String(),
     'isCompleted': a.isCompleted,
+    'actualDurationSeconds': a.actualDurationSeconds,
     'isLocked': a.isLocked,
     'excludedDates': a.excludedDates.map((d) => d.toIso8601String()).toList(),
     'createdAt': a.createdAt.toIso8601String(),
@@ -96,6 +100,8 @@ class ActivityRepository {
     final half = value['ampmHalf'] as int? ?? 0;
     return Activity()
       ..id = value['id'] as int
+      ..syncId = value['syncId'] as String? ?? const Uuid().v4()
+      ..syncRevision = (value['syncRevision'] as num?)?.toInt() ?? 0
       ..presetId = value['presetId'] as int?
       ..iconKey = value['iconKey'] as String?
       ..title = value['title'] as String
@@ -112,6 +118,8 @@ class ActivityRepository {
       ..importance = value['importance'] as int? ?? 0
       ..deadline = date('deadline')
       ..isCompleted = value['isCompleted'] as bool? ?? false
+      ..actualDurationSeconds =
+          (value['actualDurationSeconds'] as num?)?.toInt() ?? 0
       ..isLocked = value['isLocked'] as bool? ?? false
       ..excludedDates = (value['excludedDates'] as List? ?? const [])
           .cast<String>()
@@ -247,6 +255,8 @@ class ActivityRepository {
           final projected = Activity()
             ..id = a
                 .id // same id = tap opens original
+            ..syncId = a.syncId
+            ..syncRevision = a.syncRevision
             ..presetId = a.presetId
             ..iconKey = a.iconKey
             ..title = a.title
@@ -260,6 +270,7 @@ class ActivityRepository {
             ..recurrence = a.recurrence
             ..recurrenceEndDate = a.recurrenceEndDate
             ..isLocked = a.isLocked
+            ..actualDurationSeconds = a.actualDurationSeconds
             ..excludedDates = a.excludedDates
             ..createdAt = a.createdAt
             ..updatedAt = a.updatedAt;
@@ -679,6 +690,35 @@ class ActivityRepository {
         .thenByStartMinute()
         .findAll();
     return _includeRecurring(direct, d);
+  }
+
+  /// Returns stored activity rows without projecting recurring instances.
+  Future<List<Activity>> getAllDirect() async {
+    if (_isar == null) {
+      await _ensureMemoryLoaded();
+      return List<Activity>.of(_memStore.values);
+    }
+    return _isar.activitys.where().findAll();
+  }
+
+  /// Stores a cloud copy while preserving its stable sync identity and dates.
+  Future<int> putSynced(Activity activity) async {
+    activity.date = dateOnly(activity.date);
+    if (_isar == null) {
+      await _ensureMemoryLoaded();
+      if (activity.id == Isar.autoIncrement || activity.id <= 0) {
+        activity.id = _memIdCounter++;
+      } else if (activity.id >= _memIdCounter) {
+        _memIdCounter = activity.id + 1;
+      }
+      _memStore[activity.id] = activity;
+      await _persistMemory();
+      _memController.add(null);
+      return activity.id;
+    }
+    final id = await _isar.writeTxn(() => _isar.activitys.put(activity));
+    await _notifier.scheduleForActivity(activity, leadMinutes: 1);
+    return id;
   }
 
   Future<List<Activity>> getConflicting(
