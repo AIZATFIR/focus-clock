@@ -95,13 +95,23 @@ class _FocusSessionViewState extends ConsumerState<FocusSessionView>
       _isCompleted = true;
     }
 
-    PipTimerBridge.setTimerActive(true);
+    PipTimerBridge.setTimerActive(
+      !_isPaused && !_isCompleted && _remainingSeconds > 0,
+    );
     _loadCurrentTask();
-    _syncNotification();
+    if (_isCompleted) {
+      PipTimerBridge.cancelLiveNotification();
+    } else {
+      _syncNotification();
+    }
     _startCountdown();
   }
 
   void _syncNotification() {
+    if (_isCompleted) {
+      PipTimerBridge.cancelLiveNotification();
+      return;
+    }
     PipTimerBridge.updateLiveNotification(
       title: widget.activity.title.isNotEmpty ? widget.activity.title : 'Fokus',
       timeStr: _formatTimer(_remainingSeconds),
@@ -279,6 +289,33 @@ class _FocusSessionViewState extends ConsumerState<FocusSessionView>
     _persistWebSessionState();
   }
 
+  void _togglePause() {
+    HapticFeedback.selectionClick();
+    setState(() {
+      if (_isPaused) {
+        _isPaused = false;
+        _runningUntil = DateTime.now().add(
+          Duration(seconds: _remainingSeconds),
+        );
+      } else {
+        _remainingSeconds = _remainingNow;
+        _isPaused = true;
+        _runningUntil = null;
+      }
+    });
+    if (_remainingSeconds == 0 && !_isPaused) {
+      _finishSession();
+    }
+    if (_isCompleted) {
+      PipTimerBridge.setTimerActive(false);
+      PipTimerBridge.cancelLiveNotification();
+    } else {
+      PipTimerBridge.setTimerActive(!_isPaused && _remainingSeconds > 0);
+      _syncNotification();
+    }
+    _persistWebSessionState();
+  }
+
   int get _remainingNow {
     if (_isPaused || _runningUntil == null) return _remainingSeconds;
     return _runningUntil!
@@ -315,6 +352,7 @@ class _FocusSessionViewState extends ConsumerState<FocusSessionView>
   @override
   Widget build(BuildContext context) {
     final color = Color(widget.activity.colorValue);
+    final compactLayout = MediaQuery.sizeOf(context).shortestSide < 320;
 
     return PopScope<void>(
       onPopInvokedWithResult: (didPop, _) {
@@ -326,48 +364,54 @@ class _FocusSessionViewState extends ConsumerState<FocusSessionView>
           child: Stack(
             children: [
               // Top minimal exit button
-              Positioned(
-                top: 16,
-                left: 20,
-                child: IconButton(
-                  icon: const Icon(
-                    Icons.close_rounded,
-                    color: AppPalette.textDim,
-                    size: 24,
+              if (!compactLayout)
+                Positioned(
+                  top: 16,
+                  left: 20,
+                  child: IconButton(
+                    icon: const Icon(
+                      Icons.close_rounded,
+                      color: AppPalette.textDim,
+                      size: 24,
+                    ),
+                    tooltip: 'Tutup Fokus',
+                    onPressed: () {
+                      HapticFeedback.selectionClick();
+                      _closeSession();
+                    },
                   ),
-                  tooltip: 'Tutup Fokus',
-                  onPressed: () {
-                    HapticFeedback.selectionClick();
-                    _closeSession();
-                  },
                 ),
-              ),
 
               // Top Picture-in-Picture floating button
-              Positioned(
-                top: 16,
-                right: 20,
-                child: IconButton(
-                  icon: const Icon(
-                    Icons.picture_in_picture_alt_rounded,
-                    color: AppPalette.accent,
-                    size: 22,
+              if (!compactLayout && !_isPaused && !_isCompleted)
+                Positioned(
+                  top: 16,
+                  right: 20,
+                  child: IconButton(
+                    icon: const Icon(
+                      Icons.picture_in_picture_alt_rounded,
+                      color: AppPalette.accent,
+                      size: 22,
+                    ),
+                    tooltip: 'Picture-in-Picture (Melayang)',
+                    onPressed: () {
+                      HapticFeedback.lightImpact();
+                      PipTimerBridge.enterPip();
+                    },
                   ),
-                  tooltip: 'Picture-in-Picture (Melayang)',
-                  onPressed: () {
-                    HapticFeedback.lightImpact();
-                    PipTimerBridge.enterPip();
-                  },
                 ),
-              ),
 
               Center(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 24),
-                  child: _isCompleted
-                      ? _buildReflectionCard(color)
-                      : _buildActiveTimer(color),
-                ),
+                child: compactLayout
+                    ? _isCompleted
+                          ? _buildReflectionCard(color)
+                          : _buildCompactTimer(color)
+                    : Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 24),
+                        child: _isCompleted
+                            ? _buildReflectionCard(color)
+                            : _buildActiveTimer(color),
+                      ),
               ),
             ],
           ),
@@ -525,7 +569,7 @@ class _FocusSessionViewState extends ConsumerState<FocusSessionView>
                             fontSize: 52,
                             fontWeight: FontWeight.w300,
                             letterSpacing: -1.0,
-                            color: Colors.white,
+                            color: AppPalette.text,
                           ),
                         ),
                         const SizedBox(height: 4),
@@ -574,25 +618,7 @@ class _FocusSessionViewState extends ConsumerState<FocusSessionView>
                 _isPaused ? 'Lanjutkan' : 'Jeda',
                 style: const TextStyle(color: AppPalette.text),
               ),
-              onPressed: () {
-                HapticFeedback.selectionClick();
-                setState(() {
-                  if (_isPaused) {
-                    _isPaused = false;
-                    _runningUntil = DateTime.now().add(
-                      Duration(seconds: _remainingSeconds),
-                    );
-                  } else {
-                    _remainingSeconds = _remainingNow;
-                    _isPaused = true;
-                    _runningUntil = null;
-                  }
-                });
-                if (_remainingSeconds == 0 && !_isPaused) {
-                  _finishSession();
-                }
-                _persistWebSessionState();
-              },
+              onPressed: _togglePause,
             ),
             const SizedBox(width: 16),
             // Finish Early
@@ -622,6 +648,85 @@ class _FocusSessionViewState extends ConsumerState<FocusSessionView>
           ],
         ),
       ],
+    );
+  }
+
+  Widget _buildCompactTimer(Color color) {
+    final progress = _totalSeconds > 0
+        ? (1.0 - (_remainingSeconds / _totalSeconds)).clamp(0.0, 1.0)
+        : 0.0;
+    final taskLabel = [
+      if (_currentTaskCategory?.isNotEmpty == true) _currentTaskCategory!,
+      if (_currentTaskTitle?.isNotEmpty == true) _currentTaskTitle!,
+    ].join(' · ');
+
+    return Padding(
+      padding: const EdgeInsets.all(12),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            widget.activity.title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              color: color,
+              fontSize: 15,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          if (taskLabel.isNotEmpty) ...[
+            const SizedBox(height: 2),
+            Text(
+              taskLabel,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: AppPalette.textDim, fontSize: 12),
+            ),
+          ],
+          const SizedBox(height: 4),
+          Text(
+            _formatTimer(_remainingSeconds),
+            maxLines: 1,
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              color: AppPalette.text,
+              fontSize: 42,
+              fontWeight: FontWeight.w400,
+              letterSpacing: -1.5,
+            ),
+          ),
+          LinearProgressIndicator(
+            value: progress,
+            minHeight: 3,
+            borderRadius: BorderRadius.circular(2),
+            backgroundColor: AppPalette.stroke,
+            color: color,
+          ),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              IconButton.filledTonal(
+                tooltip: _isPaused ? 'Lanjutkan' : 'Jeda',
+                visualDensity: VisualDensity.compact,
+                onPressed: _togglePause,
+                icon: Icon(
+                  _isPaused ? Icons.play_arrow_rounded : Icons.pause_rounded,
+                ),
+              ),
+              IconButton.filledTonal(
+                tooltip: 'Selesai',
+                visualDensity: VisualDensity.compact,
+                onPressed: _finishSession,
+                icon: const Icon(Icons.check_rounded),
+              ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 

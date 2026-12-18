@@ -7,9 +7,9 @@ on:
   workflow_dispatch:
     inputs:
       build_target:
-        description: Build every platform or one target
+        description: Build Android, Linux, Windows, and Web
         type: choice
-        options: [all, android, linux, windows, macos, web]
+        options: [all, android, linux, windows, web]
         default: all
         required: true
 
@@ -134,7 +134,7 @@ jobs:
           path: Focus-Clock-Web.zip
           if-no-files-found: error
   build-macos:
-    if: ${{ github.event_name != 'workflow_dispatch' || inputs.build_target == 'all' || inputs.build_target == 'macos' }}
+    if: ${{ false }}
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
@@ -155,7 +155,7 @@ jobs:
 
   publish-release:
     if: startsWith(github.ref, 'refs/tags/')
-    needs: [build-android, build-linux, build-windows, build-macos, build-web]
+    needs: [build-android, build-linux, build-windows, build-web]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -172,18 +172,17 @@ jobs:
           mv release-assets/Focus-Clock-Android-APK/app-release.apk release-assets/Focus-Clock-Android-APK.apk
           mv release-assets/Focus-Clock-Linux-x64/Focus-Clock-Linux-x64.tar.gz release-assets/Focus-Clock-Linux-x64.tar.gz
           mv release-assets/Focus-Clock-Windows-x64/Focus-Clock-Windows-x64.zip release-assets/Focus-Clock-Windows-x64.zip
-          mv release-assets/Focus-Clock-macOS/Focus-Clock-macOS.zip release-assets/Focus-Clock-macOS.zip
           mv release-assets/Focus-Clock-Web/Focus-Clock-Web.zip release-assets/Focus-Clock-Web.zip
           cd release-assets
-          sha256sum Focus-Clock-Android-APK.apk Focus-Clock-Linux-x64.tar.gz Focus-Clock-Windows-x64.zip Focus-Clock-macOS.zip Focus-Clock-Web.zip > SHA256SUMS.txt
+          sha256sum Focus-Clock-Android-APK.apk Focus-Clock-Linux-x64.tar.gz Focus-Clock-Windows-x64.zip Focus-Clock-Web.zip > SHA256SUMS.txt
           cat > INSTALL.txt <<'EOF'
           Focus Clock owner preview
 
           Android: install Focus-Clock-Android-APK.apk. For upgrades, install over the existing app to retain local data. This APK uses the stable owner-preview signing key; it is not Play Store signed.
           Linux: extract Focus-Clock-Linux-x64.tar.gz and run focus_clock.
           Windows: extract Focus-Clock-Windows-x64.zip and run focus_clock.exe.
-          macOS: extract Focus-Clock-macOS.zip and open focus_clock.app. This preview is ad-hoc signed but not notarized; use Finder's Open command the first time.
           Web: upload Focus-Clock-Web.zip contents to a static HTTPS host.
+          macOS is not included in this release.
 
           Verify release files with sha256sum --check SHA256SUMS.txt.
           EOF
@@ -192,7 +191,6 @@ jobs:
             release-assets/Focus-Clock-Android-APK.apk \
             release-assets/Focus-Clock-Linux-x64.tar.gz \
             release-assets/Focus-Clock-Windows-x64.zip \
-            release-assets/Focus-Clock-macOS.zip \
             release-assets/Focus-Clock-Web.zip \
             release-assets/INSTALL.txt \
             release-assets/SHA256SUMS.txt \

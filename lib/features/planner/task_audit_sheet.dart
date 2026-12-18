@@ -51,6 +51,7 @@ class _TaskAuditSheetState extends ConsumerState<TaskAuditSheet> {
           : _projectController.text.trim()
       ..colorValue = _newColor
       ..importance = _newTaskIsMain ? 1 : 0
+      ..date = DateTime(_targetDate.year, _targetDate.month, _targetDate.day)
       ..createdAt = DateTime.now();
     try {
       await ref.read(taskRepoProvider).add(task);

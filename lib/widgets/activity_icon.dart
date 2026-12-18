@@ -11,9 +11,22 @@ class ActivityIcon extends StatelessWidget {
   final Color? color;
 
   static const _icons = <String, IconData>{
+    'target': Icons.track_changes_rounded,
     'focus': Icons.adjust_rounded,
     'computer': Icons.laptop_mac_rounded,
     'book': Icons.menu_book_rounded,
+    'running': Icons.directions_run_rounded,
+    'art': Icons.palette_outlined,
+    'music': Icons.music_note_rounded,
+    'writing': Icons.edit_note_rounded,
+    'thinking': Icons.psychology_alt_rounded,
+    'meditate': Icons.self_improvement_rounded,
+    'launch': Icons.rocket_launch_rounded,
+    'idea': Icons.lightbulb_outline_rounded,
+    'bolt': Icons.bolt_rounded,
+    'prayer': Icons.mosque_rounded,
+    'nature': Icons.spa_outlined,
+    'nutrition': Icons.restaurant_menu_rounded,
     'exercise': Icons.directions_run_rounded,
     'rest': Icons.self_improvement_rounded,
     'edit': Icons.edit_rounded,

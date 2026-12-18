@@ -6,10 +6,7 @@ class BlueprintRepository {
   final _controller = StreamController<List<RoutineBlueprint>>.broadcast();
 
   BlueprintRepository() {
-    _blueprints.addAll([
-      RoutineBlueprint.muslimFivePillars(),
-      RoutineBlueprint.balancedHighPerformer(),
-    ]);
+    _blueprints.addAll(RoutineBlueprint.officialTemplates());
   }
 
   Stream<List<RoutineBlueprint>> watchAll() {
