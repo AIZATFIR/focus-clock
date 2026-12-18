@@ -116,6 +116,7 @@ class FocusSessionContract {
   static const String version = 'v1';
   static const String schemeFocusClock = 'focusclock';
   static const String schemeSadar = 'sadar';
+  static const String schemeFitrah = 'fitrah';
 
   static int restoreRemainingSeconds({
     required int remainingSeconds,
@@ -168,7 +169,8 @@ class FocusSessionContract {
       return null;
     }
     if (callbackUri == null ||
-        callbackUri.scheme != schemeSadar ||
+        (callbackUri.scheme != schemeSadar &&
+            callbackUri.scheme != schemeFitrah) ||
         callbackUri.host != 'completed') {
       return null;
     }
