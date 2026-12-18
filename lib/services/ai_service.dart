@@ -353,6 +353,7 @@ class AiService {
   final Map<String, AiActionProposal> _proposals = {};
   final List<String> _lastTurnProposalIds = [];
   bool _initialized = false;
+  bool _toolCallsUnsupported = false;
   AiExecutionMode _activeMode = AiExecutionMode.demoFallback;
 
   AiExecutionMode get activeMode => _activeMode;
@@ -734,7 +735,7 @@ PANGGILAN TOOL AUTOMATION:
       }
     }
 
-    return 'Proses penjadwalan selesais.';
+    return 'Rencana belum selesai. Coba lanjutkan percakapan.';
   }
 
   Future<Map<String, dynamic>> _callOpenAiFormatApi(
@@ -752,8 +753,7 @@ PANGGILAN TOOL AUTOMATION:
     final body = jsonEncode({
       'model': modelName,
       'messages': _history,
-      'tools': _tools,
-      'tool_choice': 'auto',
+      if (!_toolCallsUnsupported) ...{'tools': _tools, 'tool_choice': 'auto'},
     });
 
     final resp = await _post(
@@ -768,9 +768,44 @@ PANGGILAN TOOL AUTOMATION:
     );
 
     if (resp.statusCode != 200) {
+      if (!_toolCallsUnsupported && _providerRejectedToolCalls(resp)) {
+        _toolCallsUnsupported = true;
+        _appendTextOnlyProviderGuidance();
+        return _callOpenAiFormatApi(url, key, modelName);
+      }
       throw Exception('API ${resp.statusCode}: ${resp.body}');
     }
     return jsonDecode(resp.body) as Map<String, dynamic>;
+  }
+
+  bool _providerRejectedToolCalls(http.Response response) {
+    if (response.statusCode != 400 &&
+        response.statusCode != 404 &&
+        response.statusCode != 422) {
+      return false;
+    }
+    final message = response.body.toLowerCase();
+    final referencesToolCalling =
+        message.contains('tool') || message.contains('function call');
+    final referencesUnsupported =
+        message.contains('unsupported') ||
+        message.contains('not support') ||
+        message.contains('unavailable') ||
+        message.contains('invalid parameter');
+    return referencesToolCalling && referencesUnsupported;
+  }
+
+  void _appendTextOnlyProviderGuidance() {
+    const guidance = '''\n\nKEMAMPUAN PROVIDER SAAT INI:
+Provider/model ini menolak tool calling. Kamu tetap dapat mendengarkan, bertanya, dan membantu menyusun draft rencana. Jangan mengaku membuat, mengubah, menyimpan, atau menjadwalkan apa pun. Bila pengguna meminta perubahan jadwal, jelaskan singkat bahwa mode ini hanya dapat memberi draft teks dan perubahan perlu dimasukkan manual.''';
+    final systemIndex = _history.indexWhere(
+      (message) => message['role'] == 'system',
+    );
+    if (systemIndex < 0) return;
+    final current = _history[systemIndex]['content'];
+    if (current is String && !current.contains('KEMAMPUAN PROVIDER SAAT INI')) {
+      _history[systemIndex]['content'] = '$current$guidance';
+    }
   }
 
   // ── Tool executor ─────────────────────────────────────────────────────────
