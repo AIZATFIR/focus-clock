@@ -1718,7 +1718,7 @@ class _EnergyChoice extends StatelessWidget {
                         textAlign: TextAlign.center,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                          fontSize: 12,
+                          fontSize: 14,
                           height: 1.05,
                           fontWeight:
                               selected ? FontWeight.w600 : FontWeight.w500,

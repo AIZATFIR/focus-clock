@@ -223,7 +223,7 @@ class _NowNextCardState extends ConsumerState<NowNextCard> {
                   color: AppPalette.accent,
                   size: 22,
                 ),
-                tooltip: _isExpanded ? 'Sembunyikan Niat' : 'Buka Input Niat',
+                tooltip: _isExpanded ? 'Tutup input' : 'Tambah cepat',
                 onPressed: () {
                   HapticFeedback.selectionClick();
                   setState(() => _isExpanded = !_isExpanded);
@@ -232,25 +232,23 @@ class _NowNextCardState extends ConsumerState<NowNextCard> {
             ],
           ),
 
-          if (currentActivity == null) ...[
-            const SizedBox(height: 12),
-            SizedBox(
-              width: double.infinity,
-              child: FilledButton.icon(
-                style: FilledButton.styleFrom(
-                  backgroundColor: AppPalette.accent,
-                  foregroundColor: AppPalette.contentOn(AppPalette.accent),
-                  minimumSize: const Size(0, 50),
-                ),
-                icon: const Icon(Icons.calendar_view_day_rounded, size: 20),
-                label: const Text('Susun hari', style: TextStyle(fontSize: 16)),
-                onPressed: () {
-                  HapticFeedback.selectionClick();
-                  ref.read(dayPlannerOpenProvider.notifier).state = true;
-                },
+          const SizedBox(height: 12),
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton.icon(
+              style: FilledButton.styleFrom(
+                backgroundColor: AppPalette.accent,
+                foregroundColor: AppPalette.contentOn(AppPalette.accent),
+                minimumSize: const Size(0, 50),
               ),
+              icon: const Icon(Icons.calendar_view_day_rounded, size: 20),
+              label: const Text('Susun hari', style: TextStyle(fontSize: 16)),
+              onPressed: () {
+                HapticFeedback.selectionClick();
+                ref.read(dayPlannerOpenProvider.notifier).state = true;
+              },
             ),
-          ],
+          ),
 
           if (_isExpanded) ...[
             // Row 2: What's Next (Subtle indicator)

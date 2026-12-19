@@ -81,7 +81,7 @@
   <div id="focus-clock-loading" role="status" aria-live="polite">
     <span id="focus-clock-loading-mark" aria-hidden="true"></span>
     <span id="focus-clock-loading-copy">Membuka Focus Clock…</span>
-    <button id="focus-clock-retry" type="button" hidden>Coba lagi</button>
+    <button id="focus-clock-retry" type="button" hidden>Muat ulang</button>
   </div>
   <script>
     (() => {
@@ -90,10 +90,10 @@
       const mark = document.getElementById('focus-clock-loading-mark');
       const retry = document.getElementById('focus-clock-retry');
       const timeout = window.setTimeout(() => {
-        copy.textContent = 'Focus Clock belum berhasil dibuka.';
+        copy.textContent = 'Focus Clock masih memuat.';
         mark.hidden = true;
         retry.hidden = false;
-      }, 15000);
+      }, 30000);
 
       retry.addEventListener('click', () => window.location.reload());
       window.addEventListener('flutter-first-frame', () => {
