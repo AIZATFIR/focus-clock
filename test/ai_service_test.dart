@@ -352,7 +352,7 @@ void main() {
       final reply = await service.send('Buat rencana untuk besok.');
 
       expect(reply, contains('belum bisa menyiapkan'));
-      expect(reply, contains('waktu luang'));
+      expect(reply, contains('rentang jam yang benar-benar tersedia'));
       expect(service.pendingProposals, isEmpty);
     },
   );
