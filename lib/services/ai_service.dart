@@ -8,6 +8,7 @@ import '../core/time_math.dart';
 import '../data/repositories/activity_repository.dart';
 import '../data/repositories/preset_repository.dart';
 import '../models/activity.dart';
+import '../features/planner/energy_category.dart';
 import 'goal_schedule_planner.dart';
 import 'gemini_tool_adapter.dart';
 import 'secure_storage_service.dart';
@@ -49,28 +50,50 @@ const _tools = [
     'function': {
       'name': 'generate_blueprint',
       'description':
-          'Generate a psychologically balanced full-day schedule (Fitrah Blueprint). '
-          'Creates Deep Work blocks, Intentional Rest, Active Rest, Wind Down, and Sleep blocks '
-          'based on circadian rhythm and ultradian cycle research. '
-          'Call this when user asks to generate, plan, or blueprint their day.',
+          'Draft a day plan from activities, times, and energy types the user has stated. '
+          'Include only user-requested activities. Never add generic morning, meal, rest, or sleep blocks. '
+          'Ask one question at a time when the goal, date, available time, or fixed commitments are unclear. '
+          'Use create_activity for a single activity or next step.',
       'parameters': {
         'type': 'object',
-        'required': ['date', 'wake_hour', 'sleep_hour'],
+        'required': ['date', 'blocks'],
         'properties': {
           'date': {'type': 'string', 'description': 'ISO date yyyy-MM-dd'},
-          'wake_hour': {
-            'type': 'integer',
-            'description': 'Wake-up hour (0-23), e.g. 6 for 6am',
-          },
-          'sleep_hour': {
-            'type': 'integer',
-            'description': 'Target sleep hour (0-23), e.g. 22 for 10pm',
-          },
-          'goals': {
+          'blocks': {
             'type': 'array',
-            'items': {'type': 'string'},
             'description':
-                'Main goals/tasks for the day, e.g. ["Math study", "Exercise"]',
+                'Only concrete activities and available time windows agreed with the user.',
+            'items': {
+              'type': 'object',
+              'required': [
+                'title',
+                'energy_type',
+                'start_hour',
+                'start_minute',
+                'duration_minutes',
+              ],
+              'properties': {
+                'title': {'type': 'string'},
+                'energy_type': {
+                  'type': 'string',
+                  'enum': [
+                    'deep_work',
+                    'social',
+                    'habits',
+                    'hobby',
+                    'rest',
+                    'workout',
+                    'creative',
+                    'wind_down',
+                  ],
+                },
+                'start_hour': {'type': 'integer'},
+                'start_minute': {'type': 'integer'},
+                'duration_minutes': {'type': 'integer'},
+                'description': {'type': 'string'},
+                'focus_goal_link': {'type': 'string'},
+              },
+            },
           },
         },
       },
@@ -120,7 +143,8 @@ const _tools = [
     'type': 'function',
     'function': {
       'name': 'create_activity',
-      'description': 'Create a new time-block activity.',
+      'description':
+          'Draft one user-requested time-block activity. Do not invent its title or time.',
       'parameters': {
         'type': 'object',
         'required': ['title', 'date', 'start_hour'],
@@ -138,6 +162,21 @@ const _tools = [
           'duration_minutes': {
             'type': 'integer',
             'description': 'Duration minutes. Default 60.',
+          },
+          'energy_type': {
+            'type': 'string',
+            'enum': [
+              'deep_work',
+              'social',
+              'habits',
+              'hobby',
+              'rest',
+              'workout',
+              'creative',
+              'wind_down',
+            ],
+            'description':
+                'Use only when the user has chosen or clearly implied the activity type.',
           },
           'description': {'type': 'string'},
           'focus_goal_link': {
@@ -282,7 +321,7 @@ class AiActionProposal {
     final args = arguments;
     return switch (toolName) {
       'create_activity' =>
-        'Tambah "${args['title'] ?? 'aktivitas'}" • ${args['date'] ?? 'tanggal belum ada'} • ${_time(args)} • ${args['duration_minutes'] ?? 60} menit',
+        'Tambah "${args['title'] ?? 'aktivitas'}"${_energyLabel(args['energy_type'])} • ${args['date'] ?? 'tanggal belum ada'} • ${_time(args)} • ${args['duration_minutes'] ?? 60} menit',
       'update_activity' =>
         'Ubah "${activityTitle ?? 'aktivitas #${args['id'] ?? '?'}'}"${activityDate == null ? '' : ' • ${_date(activityDate!)}'}: ${args.entries.where((entry) => entry.key != 'id').map((entry) => '${entry.key} → ${entry.value}').join(', ')}',
       'delete_activity' =>
@@ -290,7 +329,7 @@ class AiActionProposal {
       'set_priority' =>
         'Ubah prioritas "${activityTitle ?? 'aktivitas #${args['id'] ?? '?'}'}"${args['importance'] == null ? '' : ' • tingkat ${args['importance']}'}${args['deadline'] == null ? '' : ' • tenggat ${args['deadline']}'}',
       'generate_blueprint' =>
-        'Buat blueprint ${args['date'] ?? 'untuk hari yang dipilih'} • bangun ${args['wake_hour'] ?? '?'}:00 • tidur ${args['sleep_hour'] ?? '?'}:00${args['goals'] == null ? '' : ' • ${args['goals']}'}',
+        'Rencana ${args['date'] ?? 'sehari'} • ${_blueprintPreview(args['blocks'])}',
       'schedule_adaptive_goal' =>
         'Jadwalkan latihan "${args['goal_title'] ?? 'tujuan'}" • ${args['daily_hours'] ?? '?'} jam per sesi • ${args['start_time'] ?? 'waktu belum dipilih'} • ${args['days_per_week'] ?? '?'} hari per minggu • target ${args['target_date'] ?? '?'}',
       _ => 'Tinjau tindakan ${toolName.replaceAll('_', ' ')}',
@@ -304,6 +343,32 @@ class AiActionProposal {
         ? (args['start_minute'] as num).toInt()
         : 0;
     return '${hour.toInt().toString().padLeft(2, '0')}:${minute.toString().padLeft(2, '0')}';
+  }
+
+  static String _blueprintPreview(Object? value) {
+    if (value is! List) return 'tinjau blok';
+    final blocks = value
+        .whereType<Map>()
+        .map((block) {
+          final hour = (block['start_hour'] as num?)?.toInt();
+          final minute = (block['start_minute'] as num?)?.toInt() ?? 0;
+          final title = (block['title'] as String? ?? '').trim();
+          if (hour == null || title.isEmpty) return title;
+          final time =
+              '${hour.toString().padLeft(2, '0')}:${minute.toString().padLeft(2, '0')}';
+          return '$time $title${_energyLabel(block['energy_type'])}';
+        })
+        .where((value) => value.isNotEmpty)
+        .take(4)
+        .toList();
+    final remaining = value.length - blocks.length;
+    return '${blocks.join(' · ')}${remaining > 0 ? ' · +$remaining' : ''}';
+  }
+
+  static String _energyLabel(Object? value) {
+    if (value is! String) return '';
+    final category = EnergyCategory.fromKey('energy:$value');
+    return category == null ? '' : ' · ${category.label}';
   }
 
   static String _date(DateTime date) =>
@@ -404,7 +469,7 @@ PANGGILAN TOOL AUTOMATION:
 - update_activity: untuk menggeser/mengubah jadwal.
 - delete_activity: untuk menghapus jadwal.
 - set_priority: untuk mengatur Eisenhower Matrix.
-- generate_blueprint: untuk membuat rencana Fitrah Blueprint seharian penuh.
+- generate_blueprint: untuk merangkum blok kegiatan yang sudah disepakati pengguna. Baca jadwal yang sudah ada; tanyakan tujuan, waktu luang, atau komitmen yang belum jelas. Jangan menambahkan rutinitas, makan, istirahat, olahraga, atau tidur yang tidak diminta. Setiap blok harus berisi jenis energi, waktu, durasi, dan nama kegiatan.
 - schedule_adaptive_goal: untuk menganalisis & menanamkan blok latihan target jangka panjang (lomba/identitas).
 - Semua tool yang mengubah jadwal adalah draf. Jangan pernah mengatakan aktivitas sudah dibuat, diubah, atau dihapus sampai pengguna menekan tombol konfirmasi di aplikasi.
 - Setelah tool mengembalikan `awaiting_confirmation`, jelaskan singkat bahwa draf menunggu tinjauan pengguna.
@@ -487,6 +552,19 @@ PANGGILAN TOOL AUTOMATION:
     String name,
     Map<String, dynamic> args,
   ) async {
+    if (name == 'generate_blueprint') {
+      final error = _blueprintDraftError(args);
+      if (error != null) return {'error': error};
+    }
+    if (name == 'create_activity' && args['energy_type'] != null) {
+      final energyType = args['energy_type'];
+      if (energyType is! String ||
+          EnergyCategory.fromKey('energy:$energyType') == null) {
+        return {
+          'error': 'Jenis kegiatan belum cocok dengan kategori Focus Clock.',
+        };
+      }
+    }
     if (!_mutatingTools.contains(name)) return _executeTool(name, args);
 
     final encodedArgs = jsonEncode(args);
@@ -522,6 +600,68 @@ PANGGILAN TOOL AUTOMATION:
       'proposal_id': proposal.id,
       'preview': proposal.summary,
     };
+  }
+
+  String? _blueprintDraftError(Map<String, dynamic> args) {
+    final rawDate = args['date'];
+    if (rawDate is! String ||
+        !RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(rawDate)) {
+      return 'Tanggal rencana harus jelas. Tanyakan tanggal yang dimaksud pengguna.';
+    }
+    final date = DateTime.tryParse(rawDate);
+    if (date == null || _fmtDate(date) != rawDate) {
+      return 'Tanggal rencana tidak valid. Tanyakan tanggal yang dimaksud pengguna.';
+    }
+
+    final rawBlocks = args['blocks'];
+    if (rawBlocks is! List || rawBlocks.isEmpty || rawBlocks.length > 24) {
+      return 'Rencana perlu berisi kegiatan nyata yang disepakati. Tanyakan tujuan dan waktu luang sebelum membuat draf.';
+    }
+
+    final ranges = <({int start, int end})>[];
+    for (final rawBlock in rawBlocks) {
+      if (rawBlock is! Map) {
+        return 'Salah satu blok rencana belum lengkap. Tanyakan detailnya sebelum membuat draf.';
+      }
+      final title = rawBlock['title'];
+      final energyType = rawBlock['energy_type'];
+      final hour = rawBlock['start_hour'];
+      final minute = rawBlock['start_minute'];
+      final duration = rawBlock['duration_minutes'];
+      if (title is! String || title.trim().isEmpty || title.length > 300) {
+        return 'Nama kegiatan belum jelas. Tanyakan kepada pengguna sebelum membuat draf.';
+      }
+      if (energyType is! String ||
+          EnergyCategory.fromKey('energy:$energyType') == null) {
+        return 'Pilih jenis kegiatan dari kategori energi yang tersedia.';
+      }
+      if (hour is! int ||
+          minute is! int ||
+          duration is! int ||
+          hour.toInt() < 0 ||
+          hour.toInt() > 23 ||
+          minute.toInt() < 0 ||
+          minute.toInt() > 59 ||
+          duration.toInt() < 5 ||
+          duration.toInt() > 720) {
+        return 'Waktu atau durasi salah. Tanyakan waktu yang diinginkan pengguna.';
+      }
+      final start = hour * 60 + minute;
+      final end = start + duration;
+      if (end > 24 * 60) {
+        return 'Blok melewati tengah malam. Pisahkan ke tanggal berikutnya dulu.';
+      }
+      ranges.add((start: start, end: end));
+    }
+    for (var index = 0; index < ranges.length; index++) {
+      for (var next = index + 1; next < ranges.length; next++) {
+        if (ranges[index].start < ranges[next].end &&
+            ranges[next].start < ranges[index].end) {
+          return 'Dua blok rencana bertabrakan. Sesuaikan waktu berdasarkan pilihan pengguna.';
+        }
+      }
+    }
+    return null;
   }
 
   Future<Map<String, dynamic>> confirmProposal(String id) async {
@@ -824,11 +964,11 @@ PANGGILAN TOOL AUTOMATION:
   void _appendTextOnlyProviderGuidance() {
     const guidance = '''\n\nKEMAMPUAN PROVIDER SAAT INI:
 Provider/model ini tidak mendukung tool calling. Balas setiap giliran dengan tepat satu objek JSON tanpa Markdown: {"reply":"balasan singkat","actions":[]}. Untuk menyiapkan aksi, actions hanya boleh berisi satu objek {"name":"...","arguments":{...}}. Nama dan argumen yang didukung:
-- create_activity: title (teks), date (YYYY-MM-DD), start_hour (0-23); opsional start_minute (0-59), duration_minutes (menit, default 60), description, focus_goal_link (judul tujuan persis), recurrence (none/daily/weekly). Wajib tanyakan tanggal dan jam jika belum disebutkan.
+- create_activity: title (teks), date (YYYY-MM-DD), start_hour (0-23); opsional start_minute (0-59), duration_minutes (menit, default 60), energy_type, description, focus_goal_link (judul tujuan persis), recurrence (none/daily/weekly). Wajib tanyakan tanggal dan jam jika belum disebutkan.
 - update_activity: id (angka) wajib; opsional title, description, date, start_hour, start_minute, duration_minutes, focus_goal_link, recurrence. Gunakan id yang didapat dari list_activities.
 - delete_activity: id (angka) wajib; gunakan id yang didapat dari list_activities.
 - set_priority: id (angka) wajib; opsional importance (0/1), deadline (YYYY-MM-DD). Gunakan id yang didapat dari list_activities.
-- generate_blueprint: date (YYYY-MM-DD), wake_hour (0-23), sleep_hour (0-23) wajib; goals opsional berupa daftar teks. Jangan mengarang jam bangun/tidur atau tujuan.
+- generate_blueprint: date (YYYY-MM-DD) dan blocks wajib. Tiap block harus berisi title, energy_type, start_hour, start_minute, duration_minutes; description dan focus_goal_link opsional. Masukkan hanya kegiatan yang diminta pengguna. Jangan menambah rutinitas, makan, istirahat, olahraga, atau tidur default. Jika tujuan, waktu luang, atau komitmen belum jelas, tanyakan satu hal dan biarkan actions kosong.
 - schedule_adaptive_goal: goal_title (teks), target_date (YYYY-MM-DD), daily_hours (0.5-4), start_time (HH:mm), days_per_week (5 atau 7) semuanya wajib dan harus berasal dari pengguna. Jangan memakai timestamp atau offset zona waktu.
 Gunakan list_activities hanya untuk membaca jadwal; argumen date (YYYY-MM-DD) opsional. Jangan keluarkan aksi yang tidak ada di daftar ini. Jangan menebak tanggal, durasi, jam, atau komitmen. Jika informasi penting belum ada, tanyakan satu hal di reply dan biarkan actions kosong. Tindakan yang mengubah jadwal tetap draf yang harus disetujui pengguna; jangan mengaku sudah tersimpan.''';
     final systemIndex = _history.indexWhere(
@@ -906,6 +1046,9 @@ Gunakan list_activities hanya untuk membaca jadwal; argumen date (YYYY-MM-DD) op
               'start': _fmtTime(a.ampmHalf, a.startMinute),
               'end': _fmtTime(a.ampmHalf, a.endMinute),
               'description': a.description,
+              'energy_type': EnergyCategory.fromKey(
+                a.iconKey,
+              )?.key.replaceFirst('energy:', ''),
               'focus_goal_link': a.focusGoalLink,
               'recurrence': a.recurrence,
             },
@@ -925,6 +1068,7 @@ Gunakan list_activities hanya untuk membaca jadwal; argumen date (YYYY-MM-DD) op
     String recurrence = 'none',
     DateTime? recurrenceEndDate,
     int colorValue = 0xFFFFD700,
+    String? iconKey,
   }) async {
     final startDt = DateTime(
       date.year,
@@ -963,6 +1107,7 @@ Gunakan list_activities hanya untuk membaca jadwal; argumen date (YYYY-MM-DD) op
       recurrence: recurrence,
       recurrenceEndDate: recurrenceEndDate,
       colorValue: colorValue,
+      iconKey: iconKey,
     );
     if (acts.length == 1) return _activityRepo.upsert(acts.first);
     await _activityRepo.replaceSpan(
@@ -981,6 +1126,7 @@ Gunakan list_activities hanya untuk membaca jadwal; argumen date (YYYY-MM-DD) op
     required String recurrence,
     required DateTime? recurrenceEndDate,
     required int colorValue,
+    String? iconKey,
   }) {
     final now = DateTime.now();
     return [
@@ -996,6 +1142,7 @@ Gunakan list_activities hanya untuk membaca jadwal; argumen date (YYYY-MM-DD) op
           ..focusGoalLink = focusGoalLink
           ..recurrence = recurrence
           ..recurrenceEndDate = recurrenceEndDate
+          ..iconKey = iconKey
           ..colorValue = colorValue
           ..createdAt = now
           ..updatedAt = now,
@@ -1014,6 +1161,10 @@ Gunakan list_activities hanya untuk membaca jadwal; argumen date (YYYY-MM-DD) op
     final requestedGoalLink = args['focus_goal_link'] as String? ?? '';
     final focusGoalLink = requestedGoalLink == focusGoal ? focusGoal : '';
     final recurrence = args['recurrence'] as String? ?? 'none';
+    final energyType = args['energy_type'] as String?;
+    final energyCategory = energyType == null
+        ? null
+        : EnergyCategory.fromKey('energy:$energyType');
 
     final id = await _createSpan(
       title: title,
@@ -1024,6 +1175,8 @@ Gunakan list_activities hanya untuk membaca jadwal; argumen date (YYYY-MM-DD) op
       description: description,
       focusGoalLink: focusGoalLink,
       recurrence: recurrence,
+      colorValue: energyCategory?.color.toARGB32() ?? 0xFFFFD700,
+      iconKey: energyCategory?.key,
     );
     return {'success': true, 'id': id, 'title': title};
   }
@@ -1166,93 +1319,23 @@ Gunakan list_activities hanya untuk membaca jadwal; argumen date (YYYY-MM-DD) op
   Future<Map<String, dynamic>> _generateBlueprint(
     Map<String, dynamic> args,
   ) async {
+    final inputError = _blueprintDraftError(args);
+    if (inputError != null) return {'error': inputError};
     final dateStr = args['date'] as String;
     final date = DateTime.parse(dateStr);
-    final wakeH = (args['wake_hour'] as num).toInt();
-    final sleepH = (args['sleep_hour'] as num).toInt();
-    final goals = (args['goals'] as List?)?.cast<String>() ?? [];
-
-    final workStart = wakeH + 1;
-    final blocks = <Map<String, dynamic>>[];
-
-    blocks.add({
-      'title': 'Rutinitas pagi',
-      'start_hour': wakeH,
-      'start_minute': 0,
-      'duration_minutes': 30,
-      'description':
-          'Minum air, peregangan ringan, dan tinjau rencana hari ini.',
-      'color': 0xFFFFD700,
-    });
-
-    int cursor = workStart * 60;
-    final goalLabels = goals.isNotEmpty ? goals : ['Deep Work Utama'];
-    for (int i = 0; i < goalLabels.length && i < 3; i++) {
-      final dwDur = 90;
-      if (cursor + dwDur > sleepH * 60 - 120) break;
-
-      blocks.add({
-        'title': 'Deep work: ${goalLabels[i]}',
-        'start_hour': cursor ~/ 60,
-        'start_minute': cursor % 60,
-        'duration_minutes': dwDur,
-        'description': 'Fokus penuh tanpa hambatan atau notifikasi.',
-        'color': 0xFF4A9EFF,
-      });
-      cursor += dwDur;
-
-      blocks.add({
-        'title': 'Istirahat tanpa layar',
-        'start_hour': cursor ~/ 60,
-        'start_minute': cursor % 60,
-        'duration_minutes': 20,
-        'description':
-            'Istirahat tanpa layar untuk aktivasi Default Mode Network (DMN).',
-        'color': 0xFF6BCB77,
-      });
-      cursor += 20;
-
-      if (i == 0 && cursor ~/ 60 >= 11) {
-        blocks.add({
-          'title': 'Makan siang dan istirahat',
-          'start_hour': cursor ~/ 60,
-          'start_minute': cursor % 60,
-          'duration_minutes': 90,
-          'description': 'Makan siang dan reset dopamin.',
-          'color': 0xFFFF9F40,
-        });
-        cursor += 90;
-      }
-    }
-
-    final windDownStart = sleepH * 60 - 60;
-    if (windDownStart > cursor) {
-      blocks.add({
-        'title': 'Jurnal dan refleksi',
-        'start_hour': windDownStart ~/ 60,
-        'start_minute': windDownStart % 60,
-        'duration_minutes': 45,
-        'description': 'Jurnal dan evaluasi hari ini.',
-        'color': 0xFF9B8FFF,
-      });
-    }
-
-    blocks.add({
-      'title': 'Tidur',
-      'start_hour': sleepH,
-      'start_minute': 0,
-      'duration_minutes': ((wakeH + 24 - sleepH) * 60).clamp(270, 540),
-      'description':
-          'Kelipatan 90 menit untuk bangun tidur tanpa sleep inertia.',
-      'color': 0xFF2E2E4E,
-    });
-
+    final rawBlocks = args['blocks'] as List;
     final planned = <Activity>[];
-    for (final b in blocks) {
-      final title = b['title'] as String;
-      final startHour = b['start_hour'] as int;
-      final startMin = b['start_minute'] as int;
-      final durationMinutes = b['duration_minutes'] as int;
+    for (final rawBlock in rawBlocks) {
+      final block = Map<String, dynamic>.from(rawBlock as Map);
+      final title = (block['title'] as String).trim();
+      final startHour = (block['start_hour'] as num).toInt();
+      final startMin = (block['start_minute'] as num).toInt();
+      final durationMinutes = (block['duration_minutes'] as num).toInt();
+      final energyType = block['energy_type'] as String;
+      final category = EnergyCategory.fromKey('energy:$energyType')!;
+      final description = block['description'] as String? ?? '';
+      final requestedGoalLink = block['focus_goal_link'] as String? ?? '';
+      final focusGoalLink = requestedGoalLink == focusGoal ? focusGoal : '';
       final start = DateTime(
         date.year,
         date.month,
@@ -1266,14 +1349,15 @@ Gunakan list_activities hanya untuk membaca jadwal; argumen date (YYYY-MM-DD) op
       );
       final groupId = segments.length > 1 ? const Uuid().v4() : null;
       final activities = _buildSpanActivities(
-        title: b['title'] as String,
+        title: title,
         segments: segments,
         groupId: groupId,
-        description: b['description'] as String,
-        focusGoalLink: '',
+        description: description,
+        focusGoalLink: focusGoalLink,
         recurrence: 'none',
         recurrenceEndDate: null,
-        colorValue: b['color'] as int,
+        colorValue: category.color.toARGB32(),
+        iconKey: category.key,
       );
       for (final activity in activities) {
         final conflicts = await _activityRepo.getConflicting(
@@ -1317,9 +1401,9 @@ Gunakan list_activities hanya untuk membaca jadwal; argumen date (YYYY-MM-DD) op
 
     return {
       'success': true,
-      'blocks_created': created.length,
-      'message':
-          'Fitrah Blueprint berhasil dibuat: ${created.length} blok untuk $dateStr.',
+      'blocks_created': rawBlocks.length,
+      'segments_created': created.length,
+      'message': 'Draf rencana untuk $dateStr berhasil diterapkan.',
     };
   }
 
