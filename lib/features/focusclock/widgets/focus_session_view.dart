@@ -522,9 +522,12 @@ class _FocusSessionViewState extends ConsumerState<FocusSessionView>
             mainAxisAlignment: MainAxisAlignment.center,
             mainAxisSize: MainAxisSize.min,
             children: [
-              if (TaskSymbols.fromKey(_currentTaskSymbolKey)
-                  case final symbol?) ...[
-                Icon(symbol.icon, color: AppPalette.accent, size: 20),
+              if (TaskSymbols.fromKey(_currentTaskSymbolKey) != null) ...[
+                TaskSymbols.display(
+                  _currentTaskSymbolKey,
+                  color: AppPalette.accent,
+                  size: 20,
+                ),
                 const SizedBox(width: 8),
               ],
               Flexible(

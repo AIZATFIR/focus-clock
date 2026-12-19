@@ -47,6 +47,7 @@ class _DayPlannerViewState extends ConsumerState<DayPlannerView> {
   @override
   void initState() {
     super.initState();
+    _category = EnergyCategory.fromKey('energy:deep_work');
     final task = ref.read(schedulingTaskProvider);
     if (task != null) {
       _titleController.text = task.title;
@@ -320,14 +321,15 @@ class _DayPlannerViewState extends ConsumerState<DayPlannerView> {
                         alignment: Alignment.centerLeft,
                         child: TextButton.icon(
                           onPressed: _chooseTaskCategory,
-                          icon: Icon(
-                            TaskSymbols.fromKey(_taskSymbolKey)?.icon ??
-                                Icons.sell_outlined,
-                            size: 18,
-                            color: _taskColor == null
-                                ? AppPalette.textDim
-                                : Color(_taskColor!),
-                          ),
+                          icon: TaskSymbols.fromKey(_taskSymbolKey) == null
+                              ? const Icon(Icons.sell_outlined, size: 18)
+                              : TaskSymbols.display(
+                                  _taskSymbolKey,
+                                  size: 18,
+                                  color: _taskColor == null
+                                      ? AppPalette.textDim
+                                      : Color(_taskColor!),
+                                ),
                           label: Text(_taskCategory ?? 'Kategori · opsional'),
                           style: TextButton.styleFrom(
                             minimumSize: const Size(0, 44),
@@ -1285,10 +1287,7 @@ class _DayPlannerViewState extends ConsumerState<DayPlannerView> {
                     );
                   }
                 },
-                icon: Icon(
-                  TaskSymbols.fromKey(symbolKey)?.icon ??
-                      Icons.add_circle_outline_rounded,
-                ),
+                icon: TaskSymbols.display(symbolKey),
                 label: Text(TaskSymbols.fromKey(symbolKey)?.label ?? 'Simbol'),
               ),
             ],
@@ -1636,14 +1635,13 @@ class _EnergyChoices extends StatelessWidget {
       builder: (context, constraints) {
         final columns = constraints.maxWidth >= 1120
             ? EnergyCategory.all.length
-            : constraints.maxWidth >= 700
-            ? 4
-            : 2;
+            : 4;
         const spacing = 8.0;
         final width =
             (constraints.maxWidth - spacing * (columns - 1)) / columns;
         final largeText = MediaQuery.textScalerOf(context).scale(1) > 1.35;
-        final height = largeText ? 72.0 : 56.0;
+        final stacked = constraints.maxWidth < 520;
+        final height = largeText ? 84.0 : (stacked ? 76.0 : 56.0);
         final choices = [
           for (final category in EnergyCategory.all)
             SizedBox(
@@ -1652,6 +1650,7 @@ class _EnergyChoices extends StatelessWidget {
                 category: category,
                 selected: category == selected,
                 compact: columns == EnergyCategory.all.length,
+                stacked: stacked,
                 height: height,
                 onTap: () => onSelect(category),
               ),
@@ -1680,6 +1679,7 @@ class _EnergyChoice extends StatelessWidget {
     required this.selected,
     required this.onTap,
     this.compact = false,
+    this.stacked = false,
     this.height = 52,
   });
 
@@ -1687,6 +1687,7 @@ class _EnergyChoice extends StatelessWidget {
   final bool selected;
   final VoidCallback onTap;
   final bool compact;
+  final bool stacked;
   final double height;
 
   @override
@@ -1702,28 +1703,53 @@ class _EnergyChoice extends StatelessWidget {
         child: SizedBox(
           height: height,
           child: Padding(
-            padding: EdgeInsets.symmetric(horizontal: compact ? 8 : 12),
-            child: Row(
-              mainAxisAlignment: compact
-                  ? MainAxisAlignment.center
-                  : MainAxisAlignment.start,
-              children: [
-                Icon(category.icon, size: 20, color: category.color),
-                SizedBox(width: compact ? 5 : 8),
-                Flexible(
-                  child: Text(
-                    category.label,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-                      color: AppPalette.text,
-                    ),
-                  ),
-                ),
-              ],
+            padding: EdgeInsets.symmetric(
+              horizontal: stacked ? 4 : compact ? 8 : 12,
             ),
+            child: stacked
+                ? Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(category.icon, size: 20, color: category.color),
+                      const SizedBox(height: 3),
+                      Text(
+                        category.label,
+                        maxLines: 2,
+                        textAlign: TextAlign.center,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 12,
+                          height: 1.05,
+                          fontWeight:
+                              selected ? FontWeight.w600 : FontWeight.w500,
+                          color: AppPalette.text,
+                        ),
+                      ),
+                    ],
+                  )
+                : Row(
+                    mainAxisAlignment: compact
+                        ? MainAxisAlignment.center
+                        : MainAxisAlignment.start,
+                    children: [
+                      Icon(category.icon, size: 20, color: category.color),
+                      SizedBox(width: compact ? 5 : 8),
+                      Flexible(
+                        child: Text(
+                          category.label,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: selected
+                                ? FontWeight.w600
+                                : FontWeight.w500,
+                            color: AppPalette.text,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
           ),
         ),
       ),

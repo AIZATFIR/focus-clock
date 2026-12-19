@@ -112,7 +112,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   bool? _is24hTime;
   bool? _showCurrentTime;
   String? _currentTimeFormat;
-  bool? _floatTimeText;
   String? _glowStyle;
 
   void _syncLocal(AppSettings s) {
@@ -136,7 +135,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     _is24hTime = s.is24hTime;
     _showCurrentTime = s.showCurrentTime;
     _currentTimeFormat = s.currentTimeFormat;
-    _floatTimeText = s.floatTimeText;
     _glowStyle = s.glowStyle;
   }
 
@@ -237,8 +235,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 },
               ),
               SwitchListTile(
-                title: const Text('Show Current Time Tip'),
-                subtitle: const Text('Display time bubble at the tip of the hand'),
+                title: const Text('Tampilkan waktu'),
                 value: _showCurrentTime ?? true,
                 activeColor: AppPalette.accent,
                 onChanged: (v) {
@@ -250,15 +247,14 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               ),
               if (_showCurrentTime ?? true) ...[
                 ListTile(
-                  title: const Text('Current Time Format'),
-                  subtitle: const Text('Choose how detailed the time bubble is'),
+                  title: const Text('Format waktu'),
                   trailing: DropdownButton<String>(
                     value: _currentTimeFormat ?? 'short',
                     dropdownColor: const Color(0xFF1E1F24),
                     items: const [
-                      DropdownMenuItem(value: 'short', child: Text('Hours & Minutes')),
-                      DropdownMenuItem(value: 'seconds', child: Text('Hours, Minutes, Seconds')),
-                      DropdownMenuItem(value: 'detailed', child: Text('Detailed (Date + Time)')),
+                      DropdownMenuItem(value: 'short', child: Text('Jam & menit')),
+                      DropdownMenuItem(value: 'seconds', child: Text('Jam, menit, detik')),
+                      DropdownMenuItem(value: 'detailed', child: Text('Tanggal & waktu')),
                     ],
                     onChanged: (v) {
                       if (v != null) {
@@ -269,18 +265,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       }
                     },
                   ),
-                ),
-                SwitchListTile(
-                  title: const Text('Floating Time Text'),
-                  subtitle: const Text('Remove background capsule to let the text float'),
-                  value: _floatTimeText ?? false,
-                  activeColor: AppPalette.accent,
-                  onChanged: (v) {
-                    setState(() {
-                      _floatTimeText = v;
-                    });
-                    _save(s, floatTimeText: v);
-                  },
                 ),
               ],
 
@@ -896,7 +880,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     bool? is24hTime,
     bool? showCurrentTime,
     String? currentTimeFormat,
-    bool? floatTimeText,
     String? glowStyle,
   }) {
     final next = AppSettings()
@@ -924,7 +907,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       ..is24hTime = is24hTime ?? s.is24hTime
       ..showCurrentTime = showCurrentTime ?? s.showCurrentTime
       ..currentTimeFormat = currentTimeFormat ?? s.currentTimeFormat
-      ..floatTimeText = floatTimeText ?? s.floatTimeText
       ..glowStyle = glowStyle ?? s.glowStyle;
     ref.read(settingsRepoProvider).update(next);
   }

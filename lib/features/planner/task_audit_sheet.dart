@@ -274,9 +274,8 @@ class _TaskAuditSheetState extends ConsumerState<TaskAuditSheet> {
                         );
                       }
                     },
-                    icon: Icon(
-                      TaskSymbols.fromKey(_newSymbolKey)?.icon ??
-                          Icons.add_circle_outline_rounded,
+                    icon: TaskSymbols.display(
+                      _newSymbolKey,
                       color: _newSymbolKey == null
                           ? AppPalette.textDim
                           : AppPalette.accent,
@@ -424,8 +423,8 @@ class _TaskAuditSheetState extends ConsumerState<TaskAuditSheet> {
                                     ),
                                     if (symbol != null) ...[
                                       const SizedBox(width: 8),
-                                      Icon(
-                                        symbol.icon,
+                                      TaskSymbols.display(
+                                        task.symbolKey,
                                         color: task.colorValue == null
                                             ? AppPalette.textDim
                                             : Color(task.colorValue!),

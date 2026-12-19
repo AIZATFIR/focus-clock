@@ -319,7 +319,6 @@ class _FocusClockTabState extends ConsumerState<FocusClockTab>
     final is24hTime = ref.watch(settingsProvider.select((s) => s.valueOrNull?.is24hTime ?? false));
     final showCurrentTime = ref.watch(settingsProvider.select((s) => s.valueOrNull?.showCurrentTime ?? true));
     final currentTimeFormat = ref.watch(settingsProvider.select((s) => s.valueOrNull?.currentTimeFormat ?? 'short'));
-    final floatTimeText = ref.watch(settingsProvider.select((s) => s.valueOrNull?.floatTimeText ?? false));
     final glowStyle = ref.watch(settingsProvider.select((s) => s.valueOrNull?.glowStyle ?? 'default'));
     final is24h = is24hDial;
     final clockHandsMode = ref.watch(settingsProvider.select((s) => s.valueOrNull?.clockHandsMode ?? 1));
@@ -388,6 +387,8 @@ class _FocusClockTabState extends ConsumerState<FocusClockTab>
         return Stack(
           children: [
             Positioned.fill(
+              top: 54,
+              bottom: 232,
               child: Center(
                 child: AspectRatio(
                   aspectRatio: 1,
@@ -551,9 +552,6 @@ class _FocusClockTabState extends ConsumerState<FocusClockTab>
                                           clockHandsMode: clockHandsMode,
                                           is24hDial: is24hDial,
                                           is24hTime: is24hTime,
-                                          floatTimeText: floatTimeText,
-                                          showCurrentTime: showCurrentTime,
-                                          currentTimeFormat: currentTimeFormat,
                                           glowStyle: glowStyle,
                                           isToday: isToday,
                                           hoverMinute: _hoverMinuteNotifier.value,
@@ -783,15 +781,20 @@ class _FocusClockTabState extends ConsumerState<FocusClockTab>
                         },
                       ),
                       const SizedBox(width: 8),
-                      Text(
-                        formatTimeOfDay(now, is24h: is24h),
-                        style: const TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w700,
-                          color: AppPalette.accent,
-                          letterSpacing: 0.5,
+                      if (showCurrentTime)
+                        Text(
+                          formatCurrentTime(
+                            now,
+                            is24h: is24hTime,
+                            format: currentTimeFormat,
+                          ),
+                          style: const TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w700,
+                            color: AppPalette.accent,
+                            letterSpacing: 0.5,
+                          ),
                         ),
-                      ),
                     ],
                   ),
                 ],

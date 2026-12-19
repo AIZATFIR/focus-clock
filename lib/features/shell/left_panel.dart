@@ -916,8 +916,8 @@ class _LeftPanelState extends ConsumerState<LeftPanel> {
         contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 0),
         leading: TaskSymbols.fromKey(task.symbolKey) == null
             ? null
-            : Icon(
-                TaskSymbols.fromKey(task.symbolKey)!.icon,
+            : TaskSymbols.display(
+                task.symbolKey,
                 color: task.colorValue == null
                     ? AppPalette.accent
                     : Color(task.colorValue!),

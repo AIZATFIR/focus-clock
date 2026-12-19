@@ -23,9 +23,6 @@ class AnalogClockFace extends StatelessWidget {
     this.clockHandsMode = 1,
     this.is24hDial = false,
     this.is24hTime = false,
-    this.floatTimeText = false,
-    this.showCurrentTime = true,
-    this.currentTimeFormat = 'short',
     this.glowStyle = 'default',
     this.isToday = true,
     this.hoverMinute,
@@ -57,9 +54,6 @@ class AnalogClockFace extends StatelessWidget {
   /// 24h dial: PM half shows 13–23 (12 at top), AM shows 0–11.
   final bool is24hDial;
   final bool is24hTime;
-  final bool floatTimeText;
-  final bool showCurrentTime;
-  final String currentTimeFormat;
   final String glowStyle;
 
   final bool isToday;
@@ -90,9 +84,6 @@ class AnalogClockFace extends StatelessWidget {
           clockHandsMode: clockHandsMode,
           is24hDial: is24hDial,
           is24hTime: is24hTime,
-          floatTimeText: floatTimeText,
-          showCurrentTime: showCurrentTime,
-          currentTimeFormat: currentTimeFormat,
           glowStyle: glowStyle,
           isToday: isToday,
           outerReveal: outerReveal,
@@ -123,9 +114,6 @@ class _ClockPainter extends CustomPainter {
     this.clockHandsMode = 1,
     this.is24hDial = false,
     this.is24hTime = false,
-    this.floatTimeText = false,
-    this.showCurrentTime = true,
-    this.currentTimeFormat = 'short',
     this.glowStyle = 'default',
     this.isToday = true,
     this.outerReveal = 0,
@@ -149,9 +137,6 @@ class _ClockPainter extends CustomPainter {
   final int clockHandsMode;
   final bool is24hDial;
   final bool is24hTime;
-  final bool floatTimeText;
-  final bool showCurrentTime;
-  final String currentTimeFormat;
   final String glowStyle;
   final bool isToday;
   final int? hoverMinute;
@@ -188,7 +173,12 @@ class _ClockPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final center = size.center(Offset.zero);
     final rBase = math.min(size.width, size.height) / 2;
-    final r = rBase * clockGrowFactor(outerReveal, isPlanning);
+    // Reserve space for hour labels outside the dial at every screen size.
+    const hourLabelReserve = 28.0;
+    final r = math.min(
+      rBase * clockGrowFactor(outerReveal, isPlanning),
+      (rBase - hourLabelReserve).clamp(0.0, rBase) / 0.96,
+    ).toDouble();
     final outerRadius = r * 0.96;
     final arcOuter = r * 0.86;
     final taskInner = r * 0.32;
@@ -429,37 +419,8 @@ class _ClockPainter extends CustomPainter {
       );
     }
 
-    // Draw static 5-minute labels around the clock face
+    // Show a minute value only while the user points or drags on the dial.
     final bool showHoverEffects = (hoverMinute != null && theme <= 4);
-    for (int m = 5; m <= 60; m += 5) {
-      final minVal = m == 60 ? 0 : m;
-      
-      bool isHovered = false;
-      if (showHoverEffects) {
-        final hoverMinVal = hoverMinute! % 60;
-        if ((hoverMinVal - minVal).abs() <= 1 || (hoverMinVal - minVal).abs() >= 59) {
-          isHovered = true;
-        }
-      }
-      
-      if (!isHovered) {
-        final angle = (m / 60) * 2 * math.pi - math.pi / 2;
-        final textRadius = outerRadius + 14;
-        final pos = Offset(
-          center.dx + math.cos(angle) * textRadius,
-          center.dy + math.sin(angle) * textRadius,
-        );
-        
-        final label = minVal.toString().padLeft(2, '0');
-        final tp = _getPainter(
-          label,
-          9.0,
-          FontWeight.w600,
-          (theme >= 5) ? themeAccentColor.withValues(alpha: 0.85) : Colors.white.withValues(alpha: 0.12),
-        );
-        tp.paint(canvas, pos - Offset(tp.width / 2, tp.height / 2));
-      }
-    }
 
     // Draw 1 precise minute label inside a premium glassmorphic capsule chip
     if (showHoverEffects) {
@@ -514,28 +475,27 @@ class _ClockPainter extends CustomPainter {
       tp.paint(canvas, Offset(txtCenter.dx - tp.width / 2, txtCenter.dy - tp.height / 2));
     }
 
-    // Hour numbers — 12h dial shows 1..12 (or 0..11 if theme >= 5), 24h dial shows 0..23
+    // Hour numerals sit outside the tick ring for a familiar clock face.
+    final labelRadius = outerRadius + 16;
     if (is24hDial) {
       for (int h = 0; h < 24; h++) {
         final angle = (h / 24) * 2 * math.pi - math.pi / 2;
         final pos = Offset(
-          center.dx + math.cos(angle) * (outerRadius - 38),
-          center.dy + math.sin(angle) * (outerRadius - 38),
+          center.dx + math.cos(angle) * labelRadius,
+          center.dy + math.sin(angle) * labelRadius,
         );
         final label = '$h';
         final tp = _getPainter(label, 11, FontWeight.w600, AppPalette.text, letterSpacing: -0.5);
         tp.paint(canvas, pos - Offset(tp.width / 2, tp.height / 2));
       }
     } else {
-      final bool useZeroToEleven = (theme == 5 || theme == 6);
       for (int h = 1; h <= 12; h++) {
         final angle = (h / 12) * 2 * math.pi - math.pi / 2;
         final pos = Offset(
-          center.dx + math.cos(angle) * (outerRadius - 38),
-          center.dy + math.sin(angle) * (outerRadius - 38),
+          center.dx + math.cos(angle) * labelRadius,
+          center.dy + math.sin(angle) * labelRadius,
         );
-        final label = useZeroToEleven ? (h == 12 ? '0' : '$h') : '$h';
-        final tp = _getPainter(label, 14, FontWeight.w600, AppPalette.text, letterSpacing: -0.5);
+        final tp = _getPainter('$h', 18, FontWeight.w600, AppPalette.text);
         tp.paint(canvas, pos - Offset(tp.width / 2, tp.height / 2));
       }
     }
@@ -711,15 +671,11 @@ class _ClockPainter extends CustomPainter {
     final double precisionWidth = clockFaceTheme == 6 ? 2.0 : 3.5;
     final double hourWidth = clockFaceTheme == 6 ? 4.0 : 7.5;
     final double minuteWidth = clockFaceTheme == 6 ? 2.5 : 4.5;
-    final bool showTooltip = clockFaceTheme != 6 && showCurrentTime;
 
     switch (clockHandsMode) {
       case 1:
         // Single precision hand only
         _hand(canvas, center, pAngle, outerRadius, precisionWidth, accentColor, enableGlows);
-        if (showTooltip) {
-          _drawTimeTip(canvas, center, pAngle, outerRadius, accentColor, enableGlows);
-        }
         break;
       case 2:
         // Hour + Minute hands, plus yellow/accent precision hand
@@ -728,9 +684,6 @@ class _ClockPainter extends CustomPainter {
         _hand(canvas, center, hAngle, r * 0.50, hourWidth, AppPalette.text, enableGlows);
         _hand(canvas, center, mAngle, r * 0.75, minuteWidth, AppPalette.text, enableGlows);
         _hand(canvas, center, pAngle, outerRadius, precisionWidth, accentColor, enableGlows);
-        if (showTooltip) {
-          _drawTimeTip(canvas, center, pAngle, outerRadius, accentColor, enableGlows);
-        }
         break;
       default: // 3
         // Hour + Minute + Second hands, plus yellow/accent precision hand
@@ -743,62 +696,8 @@ class _ClockPainter extends CustomPainter {
         
         // Draw the yellow/accent precision hand with the tooltip
         _hand(canvas, center, pAngle, outerRadius, precisionWidth, accentColor, enableGlows);
-        if (showTooltip) {
-          _drawTimeTip(canvas, center, pAngle, outerRadius, accentColor, enableGlows);
-        }
         break;
     }
-  }
-
-  void _drawTimeTip(Canvas canvas, Offset center, double angle, double handLen, Color accentColor, bool enableGlows) {
-    final tipOffset = Offset(
-      center.dx + math.cos(angle) * (handLen + 28),
-      center.dy + math.sin(angle) * (handLen + 28),
-    );
-    final String txt = formatCurrentTime(now, is24h: is24hTime, format: currentTimeFormat);
-    
-    // Spotlight glow behind the current time (further outside the dial)
-    if (enableGlows && glowStyle != 'subtle') {
-      canvas.drawCircle(
-        tipOffset,
-        24,
-        Paint()
-          ..color = accentColor.withValues(alpha: 0.27)
-          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 10),
-      );
-    }
-    
-    final bool isFloating = floatTimeText || glowStyle == 'floating';
-    final Color textColor;
-    if (isFloating) {
-      textColor = accentColor;
-    } else {
-      textColor = clockFaceTheme >= 5 ? Colors.black : Colors.white;
-    }
-    
-    final tp = _getPainter(txt, 11, FontWeight.w800, textColor);
-    
-    if (!isFloating) {
-      final chipRect = Rect.fromCenter(center: tipOffset, width: tp.width + 16, height: tp.height + 8);
-      final chipRRect = RRect.fromRectAndRadius(chipRect, const Radius.circular(8));
-      
-      // Paint capsule background
-      canvas.drawRRect(
-        chipRRect,
-        Paint()..color = clockFaceTheme >= 5 ? accentColor : Colors.black.withValues(alpha: 0.80),
-      );
-      if (clockFaceTheme < 5) {
-        canvas.drawRRect(
-          chipRRect,
-          Paint()
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = 1.0
-            ..color = accentColor.withValues(alpha: 0.35),
-        );
-      }
-    }
-    
-    tp.paint(canvas, Offset(tipOffset.dx - tp.width / 2, tipOffset.dy - tp.height / 2));
   }
 
   void _hand(Canvas canvas, Offset center, double angle, double len,
@@ -852,9 +751,6 @@ class _ClockPainter extends CustomPainter {
       old.clockHandsMode != clockHandsMode ||
       old.is24hDial != is24hDial ||
       old.is24hTime != is24hTime ||
-      old.floatTimeText != floatTimeText ||
-      old.showCurrentTime != showCurrentTime ||
-      old.currentTimeFormat != currentTimeFormat ||
       old.glowStyle != glowStyle ||
       old.outerReveal != outerReveal ||
       old.hoverMinute != hoverMinute ||

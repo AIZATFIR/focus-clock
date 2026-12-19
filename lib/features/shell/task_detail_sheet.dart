@@ -186,11 +186,7 @@ class _TaskDetailSheetState extends ConsumerState<_TaskDetailSheet> {
                 await _saveChanges();
                 if (mounted) setState(() {});
               },
-              icon: Icon(
-                TaskSymbols.fromKey(widget.task.symbolKey)?.icon ??
-                    Icons.add_circle_outline_rounded,
-                size: 18,
-              ),
+              icon: TaskSymbols.display(widget.task.symbolKey, size: 18),
               label: Text(
                 TaskSymbols.fromKey(widget.task.symbolKey)?.label ?? 'Simbol',
               ),
