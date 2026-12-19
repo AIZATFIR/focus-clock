@@ -707,6 +707,7 @@ PANGGILAN TOOL AUTOMATION:
     'generate_blueprint',
     'schedule_adaptive_goal',
   };
+  static const _toolNames = {..._mutatingTools, 'list_activities'};
 
   bool _isLoopbackProvider(String url) {
     final host = Uri.tryParse(url)?.host.toLowerCase() ?? '';
@@ -859,24 +860,7 @@ PANGGILAN TOOL AUTOMATION:
         if (_toolCallsUnsupported) {
           final envelope = _decodeTextOnlyResponse(content);
           if (envelope != null) {
-            final reply = (envelope['reply'] as String).trim();
-            _history.add({'role': 'assistant', 'content': reply});
-            final actions = envelope['actions'] as List;
-            if (actions.length == 1) {
-              final action = actions.single;
-              if (action is Map &&
-                  action['name'] is String &&
-                  action['arguments'] is Map) {
-                final name = action['name'] as String;
-                final arguments = Map<String, dynamic>.from(
-                  action['arguments'] as Map,
-                );
-                if (_mutatingTools.contains(name)) {
-                  await _stageTool(name, arguments);
-                }
-              }
-            }
-            return reply;
+            return _handleTextOnlyResponse(envelope);
           }
         }
         _history.add(msg);
@@ -963,7 +947,7 @@ PANGGILAN TOOL AUTOMATION:
 
   void _appendTextOnlyProviderGuidance() {
     const guidance = '''\n\nKEMAMPUAN PROVIDER SAAT INI:
-Provider/model ini tidak mendukung tool calling. Balas setiap giliran dengan tepat satu objek JSON tanpa Markdown: {"reply":"balasan singkat","actions":[]}. Untuk menyiapkan aksi, actions hanya boleh berisi satu objek {"name":"...","arguments":{...}}. Nama dan argumen yang didukung:
+Provider/model ini tidak mendukung tool calling. Balas setiap giliran dengan tepat satu objek JSON tanpa Markdown: {"reply":"balasan singkat","actions":[]}. actions boleh berisi beberapa objek aksi dari daftar yang didukung; jangan mengulang aksi yang sama. Nama dan argumen yang didukung:
 - create_activity: title (teks), date (YYYY-MM-DD), start_hour (0-23); opsional start_minute (0-59), duration_minutes (menit, default 60), energy_type, description, focus_goal_link (judul tujuan persis), recurrence (none/daily/weekly). Wajib tanyakan tanggal dan jam jika belum disebutkan.
 - update_activity: id (angka) wajib; opsional title, description, date, start_hour, start_minute, duration_minutes, focus_goal_link, recurrence. Gunakan id yang didapat dari list_activities.
 - delete_activity: id (angka) wajib; gunakan id yang didapat dari list_activities.
@@ -992,13 +976,11 @@ Gunakan list_activities hanya untuk membaca jadwal; argumen date (YYYY-MM-DD) op
         return null;
       }
       final actions = decoded['actions'] as List;
-      if (actions.length > 1) return null;
-      if (actions.isNotEmpty) {
-        final action = actions.single;
+      if (actions.length > 8) return null;
+      for (final action in actions) {
         if (action is! Map<String, dynamic> ||
             action['name'] is! String ||
-            action['arguments'] is! Map<String, dynamic> ||
-            !_mutatingTools.contains(action['name'])) {
+            action['arguments'] is! Map<String, dynamic>) {
           return null;
         }
       }
@@ -1006,6 +988,72 @@ Gunakan list_activities hanya untuk membaca jadwal; argumen date (YYYY-MM-DD) op
     } on FormatException {
       return null;
     }
+  }
+
+  Future<String> _handleTextOnlyResponse(Map<String, dynamic> envelope) async {
+    final reply = (envelope['reply'] as String).trim();
+    final actions = envelope['actions'] as List;
+    final existingProposalIds = _proposals.keys.toSet();
+    final readSummaries = <String>[];
+
+    for (final rawAction in actions) {
+      final action = rawAction as Map<String, dynamic>;
+      final name = action['name'] as String;
+      if (!_toolNames.contains(name)) {
+        _discardNewProposals(existingProposalIds);
+        return 'Aku belum bisa menjalankan aksi itu. Coba jelaskan lagi yang ingin kamu lihat atau ubah.';
+      }
+
+      final arguments = Map<String, dynamic>.from(
+        action['arguments'] as Map<String, dynamic>,
+      );
+      final result = _mutatingTools.contains(name)
+          ? await _stageTool(name, arguments)
+          : await _executeTool(name, arguments);
+      final error = result['error'];
+      if (error != null) {
+        _discardNewProposals(existingProposalIds);
+        return 'Aku belum bisa menyiapkan draf: $error';
+      }
+      if (name == 'list_activities') {
+        readSummaries.add(_formatActivityList(arguments, result));
+      }
+    }
+
+    final response = [
+      reply,
+      ...readSummaries,
+    ].where((part) => part.isNotEmpty).join('\n\n');
+    _history.add({'role': 'assistant', 'content': response});
+    return response;
+  }
+
+  String _formatActivityList(
+    Map<String, dynamic> arguments,
+    Map<String, dynamic> result,
+  ) {
+    final date = arguments['date'] as String? ?? _fmtDate(DateTime.now());
+    final activities = result['activities'];
+    if (activities is! List || activities.isEmpty) {
+      return 'Jadwal $date masih kosong.';
+    }
+    final rows = activities.whereType<Map>().take(12).map((activity) {
+      final start = activity['start'] as String? ?? '';
+      final end = activity['end'] as String? ?? '';
+      final title = activity['title'] as String? ?? 'Kegiatan';
+      final range = start.isEmpty
+          ? ''
+          : '$start${end.isEmpty ? '' : '–$end'} · ';
+      return '• $range$title';
+    });
+    return 'Jadwal $date:\n${rows.join('\n')}';
+  }
+
+  void _discardNewProposals(Set<String> existingProposalIds) {
+    for (final id in _lastTurnProposalIds.toList()) {
+      if (!existingProposalIds.contains(id)) _proposals.remove(id);
+    }
+    _lastTurnProposalIds.clear();
   }
 
   // ── Tool executor ─────────────────────────────────────────────────────────
