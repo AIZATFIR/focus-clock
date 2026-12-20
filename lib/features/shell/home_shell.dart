@@ -73,6 +73,49 @@ class _HomeShellState extends ConsumerState<HomeShell>
     }
   }
 
+  Widget _navigationTabBar({bool compact = false}) => Container(
+        height: 34,
+        constraints: const BoxConstraints(maxWidth: 360),
+        decoration: BoxDecoration(
+          color: AppPalette.card,
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: AppPalette.stroke),
+        ),
+        child: TabBar(
+          controller: _tc,
+          onTap: (i) {
+            SystemSound.play(SystemSoundType.click);
+            HapticFeedback.selectionClick();
+            ref.read(tabIndexProvider.notifier).state = i;
+            if (_pc.hasClients && _pc.page?.round() != i) {
+              _pc.animateToPage(
+                i,
+                duration: const Duration(milliseconds: 300),
+                curve: Curves.easeInOut,
+              );
+            }
+          },
+          indicator: BoxDecoration(
+            color: AppPalette.accent.withValues(alpha: 0.18),
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(color: AppPalette.accent.withValues(alpha: 0.5)),
+          ),
+          indicatorSize: TabBarIndicatorSize.tab,
+          labelColor: AppPalette.accent,
+          unselectedLabelColor: AppPalette.textDim,
+          labelStyle: TextStyle(
+            fontSize: compact ? 13 : 11,
+            fontWeight: FontWeight.bold,
+          ),
+          dividerColor: Colors.transparent,
+          tabs: const [
+            Tab(text: 'Templates', height: 32),
+            Tab(text: 'Focus Clock', height: 32),
+            Tab(text: 'Agenda', height: 32),
+          ],
+        ),
+      );
+
   @override
   Widget build(BuildContext context) {
     ref.listen<int>(tabIndexProvider, (_, i) {
@@ -129,6 +172,8 @@ class _HomeShellState extends ConsumerState<HomeShell>
     final keyPrecisionMode = settings?.keyPrecisionMode ?? 'P';
     final keyPlanningMode = settings?.keyPlanningMode ?? 'J';
 
+    final compactNavigation = MediaQuery.sizeOf(context).width < 600;
+
     const leftWidth = 380.0;
     const rightWidth = 360.0;
 
@@ -141,8 +186,9 @@ class _HomeShellState extends ConsumerState<HomeShell>
     } else {
       mainContent = Scaffold(
         appBar: PreferredSize(
-          preferredSize: const Size.fromHeight(48),
+          preferredSize: Size.fromHeight(compactNavigation ? 92 : 48),
           child: AppBar(
+            toolbarHeight: 48,
             elevation: 0,
             backgroundColor: AppPalette.bg,
             leading: IconButton(
@@ -154,46 +200,16 @@ class _HomeShellState extends ConsumerState<HomeShell>
                 ref.read(selectedAppModeProvider.notifier).state = 'launching';
               },
             ),
-            title: Container(
-              height: 34,
-              constraints: const BoxConstraints(maxWidth: 360),
-              decoration: BoxDecoration(
-                color: AppPalette.card,
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: AppPalette.stroke),
-              ),
-              child: TabBar(
-                controller: _tc,
-                onTap: (i) {
-                  SystemSound.play(SystemSoundType.click);
-                  HapticFeedback.selectionClick();
-                  ref.read(tabIndexProvider.notifier).state = i;
-                  if (_pc.hasClients && _pc.page?.round() != i) {
-                    _pc.animateToPage(
-                      i,
-                      duration: const Duration(milliseconds: 300),
-                      curve: Curves.easeInOut,
-                    );
-                  }
-                },
-                indicator: BoxDecoration(
-                  color: AppPalette.accent.withValues(alpha: 0.18),
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: AppPalette.accent.withValues(alpha: 0.5)),
-                ),
-                indicatorSize: TabBarIndicatorSize.tab,
-                labelColor: AppPalette.accent,
-                unselectedLabelColor: AppPalette.textDim,
-                labelStyle: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
-                dividerColor: Colors.transparent,
-                tabs: const [
-                  Tab(text: 'Templates', height: 32),
-                  Tab(text: 'Focus Clock', height: 32),
-                  Tab(text: 'Agenda', height: 32),
-                ],
-              ),
-            ),
-            centerTitle: true,
+            title: compactNavigation
+                ? const Text('Focus Clock')
+                : _navigationTabBar(),
+            centerTitle: !compactNavigation,
+            bottom: compactNavigation
+                ? PreferredSize(
+                    preferredSize: const Size.fromHeight(40),
+                    child: Center(child: _navigationTabBar(compact: true)),
+                  )
+                : null,
             actions: [
               if (MediaQuery.of(context).size.width < 900 && enableLeft)
                 IconButton(

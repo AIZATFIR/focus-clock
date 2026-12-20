@@ -1,7 +1,7 @@
 name: focus_clock
 description: "Time-blocking app with analog clock workspace."
 publish_to: 'none'
-version: 0.5.28+36
+version: 0.5.29+37
 
 environment:
   sdk: ^3.11.4

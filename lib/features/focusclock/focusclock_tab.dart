@@ -384,10 +384,11 @@ class _FocusClockTabState extends ConsumerState<FocusClockTab>
         );
       },
       child: LayoutBuilder(builder: (context, constraints) {
+        final compactHeader = constraints.maxWidth < 500;
         return Stack(
           children: [
             Positioned.fill(
-              top: 54,
+              top: compactHeader ? 98 : 54,
               bottom: 232,
               child: Center(
                 child: AspectRatio(
@@ -615,7 +616,11 @@ class _FocusClockTabState extends ConsumerState<FocusClockTab>
               top: 14,
               left: 18,
               right: 18,
-              child: Row(
+              child: Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 8,
+                runSpacing: 8,
                 children: [
                   // App Title & Contextual Menu (Routines & Reflection)
                   PopupMenuButton<String>(
@@ -736,8 +741,6 @@ class _FocusClockTabState extends ConsumerState<FocusClockTab>
                       ),
                     ),
                   ),
-
-                  const Spacer(),
 
                   // Current Date & Time Display
                   Row(
