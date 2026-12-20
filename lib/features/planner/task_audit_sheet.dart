@@ -59,8 +59,11 @@ class _TaskAuditSheetState extends ConsumerState<TaskAuditSheet> {
     try {
       await ref.read(taskRepoProvider).add(task);
       _titleController.clear();
+      _projectController.clear();
       setState(() {
         _newTaskIsMain = false;
+        _newColor = null;
+        _newSymbolKey = null;
       });
       HapticFeedback.lightImpact();
     } catch (_) {
