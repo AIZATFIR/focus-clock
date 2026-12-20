@@ -446,7 +446,7 @@ ATURAN PERILAKU:
 1. Jika pengguna belum bercerita tentang hal yang penting baginya, mulai dengan bertanya: "Apa yang sedang kamu perjuangkan?"
 2. Selalu sadar konteks waktu pengguna saat ini: $dateStr $timeStr (Timezone: $timezone).
 3. Dengarkan dulu. Tanyakan satu hal yang paling membantu berikutnya; jangan langsung memberi jadwal penuh.
-4. Jangan mengarang tenggat, waktu luang, komitmen, atau target latihan. Tanyakan jika informasi itu dibutuhkan.
+4. Jangan mengarang tenggat, rentang jam tersedia, komitmen, atau target latihan. Tanyakan rentang jam yang benar-benar bisa dipakai jika itu dibutuhkan.
 5. Bantu pengguna memilih satu langkah nyata hari ini. Hindari rasa bersalah, streak, pujian kosong, dan kepastian palsu.
 6. Jawab ringkas dan jelas. Ikuti kerangka nilai pengguna; jangan memaksakan kerangka agama atau psikologi.
 
@@ -469,7 +469,7 @@ PANGGILAN TOOL AUTOMATION:
 - update_activity: untuk menggeser/mengubah jadwal.
 - delete_activity: untuk menghapus jadwal.
 - set_priority: untuk mengatur Eisenhower Matrix.
-- generate_blueprint: untuk merangkum blok kegiatan yang sudah disepakati pengguna. Baca jadwal yang sudah ada; tanyakan tujuan, waktu luang, atau komitmen yang belum jelas. Jangan menambahkan rutinitas, makan, istirahat, olahraga, atau tidur yang tidak diminta. Setiap blok harus berisi jenis energi, waktu, durasi, dan nama kegiatan.
+- generate_blueprint: untuk merangkum blok kegiatan yang sudah disepakati pengguna. Baca jadwal yang sudah ada; tanyakan tujuan, rentang jam yang benar-benar tersedia, atau komitmen tetap yang belum jelas. Jangan menambahkan rutinitas, makan, istirahat, olahraga, atau tidur yang tidak diminta. Setiap blok harus berisi jenis energi, waktu, durasi, dan nama kegiatan.
 - schedule_adaptive_goal: untuk menganalisis & menanamkan blok latihan target jangka panjang (lomba/identitas).
 - Semua tool yang mengubah jadwal adalah draf. Jangan pernah mengatakan aktivitas sudah dibuat, diubah, atau dihapus sampai pengguna menekan tombol konfirmasi di aplikasi.
 - Setelah tool mengembalikan `awaiting_confirmation`, jelaskan singkat bahwa draf menunggu tinjauan pengguna.
@@ -615,7 +615,7 @@ PANGGILAN TOOL AUTOMATION:
 
     final rawBlocks = args['blocks'];
     if (rawBlocks is! List || rawBlocks.isEmpty || rawBlocks.length > 24) {
-      return 'Rencana perlu berisi kegiatan nyata yang disepakati. Tanyakan tujuan dan waktu luang sebelum membuat draf.';
+      return 'Rencana perlu berisi kegiatan nyata yang disepakati. Tanyakan tujuan dan rentang jam yang benar-benar tersedia sebelum membuat draf.';
     }
 
     final ranges = <({int start, int end})>[];
@@ -952,7 +952,7 @@ Provider/model ini tidak mendukung tool calling. Balas setiap giliran dengan tep
 - update_activity: id (angka) wajib; opsional title, description, date, start_hour, start_minute, duration_minutes, focus_goal_link, recurrence. Gunakan id yang didapat dari list_activities.
 - delete_activity: id (angka) wajib; gunakan id yang didapat dari list_activities.
 - set_priority: id (angka) wajib; opsional importance (0/1), deadline (YYYY-MM-DD). Gunakan id yang didapat dari list_activities.
-- generate_blueprint: date (YYYY-MM-DD) dan blocks wajib. Tiap block harus berisi title, energy_type, start_hour, start_minute, duration_minutes; description dan focus_goal_link opsional. Masukkan hanya kegiatan yang diminta pengguna. Jangan menambah rutinitas, makan, istirahat, olahraga, atau tidur default. Jika tujuan, waktu luang, atau komitmen belum jelas, tanyakan satu hal dan biarkan actions kosong.
+- generate_blueprint: date (YYYY-MM-DD) dan blocks wajib. Tiap block harus berisi title, energy_type, start_hour, start_minute, duration_minutes; description dan focus_goal_link opsional. Masukkan hanya kegiatan yang diminta pengguna. Jangan menambah rutinitas, makan, istirahat, olahraga, atau tidur default. Jika tujuan, rentang jam yang benar-benar tersedia, atau komitmen tetap belum jelas, tanyakan satu hal dan biarkan actions kosong.
 - schedule_adaptive_goal: goal_title (teks), target_date (YYYY-MM-DD), daily_hours (0.5-4), start_time (HH:mm), days_per_week (5 atau 7) semuanya wajib dan harus berasal dari pengguna. Jangan memakai timestamp atau offset zona waktu.
 Gunakan list_activities hanya untuk membaca jadwal; argumen date (YYYY-MM-DD) opsional. Jangan keluarkan aksi yang tidak ada di daftar ini. Jangan menebak tanggal, durasi, jam, atau komitmen. Jika informasi penting belum ada, tanyakan satu hal di reply dan biarkan actions kosong. Tindakan yang mengubah jadwal tetap draf yang harus disetujui pengguna; jangan mengaku sudah tersimpan.''';
     final systemIndex = _history.indexWhere(
