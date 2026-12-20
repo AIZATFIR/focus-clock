@@ -79,7 +79,6 @@ const _tools = [
                   'enum': [
                     'deep_work',
                     'social',
-                    'habits',
                     'hobby',
                     'rest',
                     'workout',
@@ -168,7 +167,6 @@ const _tools = [
             'enum': [
               'deep_work',
               'social',
-              'habits',
               'hobby',
               'rest',
               'workout',
@@ -559,7 +557,7 @@ PANGGILAN TOOL AUTOMATION:
     if (name == 'create_activity' && args['energy_type'] != null) {
       final energyType = args['energy_type'];
       if (energyType is! String ||
-          EnergyCategory.fromKey('energy:$energyType') == null) {
+          EnergyCategory.selectableFromKey('energy:$energyType') == null) {
         return {
           'error': 'Jenis kegiatan belum cocok dengan kategori Focus Clock.',
         };
@@ -632,7 +630,7 @@ PANGGILAN TOOL AUTOMATION:
         return 'Nama kegiatan belum jelas. Tanyakan kepada pengguna sebelum membuat draf.';
       }
       if (energyType is! String ||
-          EnergyCategory.fromKey('energy:$energyType') == null) {
+          EnergyCategory.selectableFromKey('energy:$energyType') == null) {
         return 'Pilih jenis kegiatan dari kategori energi yang tersedia.';
       }
       if (hour is! int ||

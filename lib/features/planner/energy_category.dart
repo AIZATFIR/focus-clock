@@ -27,12 +27,6 @@ class EnergyCategory {
       color: Color(0xFF78A49A),
     ),
     EnergyCategory(
-      key: 'energy:habits',
-      label: 'Kebiasaan',
-      icon: Icons.repeat_rounded,
-      color: Color(0xFF9D9B72),
-    ),
-    EnergyCategory(
       key: 'energy:hobby',
       label: 'Hobi',
       icon: Icons.interests_outlined,
@@ -68,6 +62,18 @@ class EnergyCategory {
     for (final category in all) {
       if (category.key == key) return category;
     }
+    // Keep rendering older plans that stored the retired top-level category.
+    if (key == 'energy:habits') {
+      return const EnergyCategory(
+        key: 'energy:habits',
+        label: 'Kebiasaan',
+        icon: Icons.repeat_rounded,
+        color: Color(0xFF9D9B72),
+      );
+    }
     return null;
   }
+
+  static EnergyCategory? selectableFromKey(String? key) =>
+      all.where((category) => category.key == key).firstOrNull;
 }
