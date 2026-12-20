@@ -13,7 +13,7 @@ import flutter_local_notifications
 import flutter_secure_storage_macos
 import flutter_tts
 import google_sign_in_ios
-import isar_flutter_libs
+import isar_community_flutter_libs
 import screen_retriever_macos
 import shared_preferences_foundation
 import speech_to_text

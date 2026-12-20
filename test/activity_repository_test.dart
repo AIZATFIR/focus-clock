@@ -1,7 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:isar/isar.dart';
+import 'package:isar_community/isar.dart';
 import 'package:focus_clock/core/time_math.dart';
 import 'package:focus_clock/data/isar_service.dart';
 import 'package:focus_clock/data/repositories/activity_repository.dart';

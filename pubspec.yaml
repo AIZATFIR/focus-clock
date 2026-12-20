@@ -1,7 +1,7 @@
 name: focus_clock
 description: "Time-blocking app with analog clock workspace."
 publish_to: 'none'
-version: 0.5.27+35
+version: 0.5.28+36
 
 environment:
   sdk: ^3.11.4
@@ -16,8 +16,8 @@ dependencies:
 
   flutter_riverpod: ^2.5.1
 
-  isar: ^3.1.0+1
-  isar_flutter_libs: ^3.1.0+1
+  isar_community: 3.4.1
+  isar_community_flutter_libs: 3.4.1
   path_provider: ^2.1.4
 
   flutter_local_notifications: ^17.2.4
@@ -48,7 +48,7 @@ dev_dependencies:
     sdk: flutter
   flutter_lints: ^6.0.0
   build_runner: ^2.4.13
-  isar_generator: ^3.1.0+1
+  isar_community_generator: 3.4.1
   flutter_launcher_icons: ^0.13.1
 
 flutter_launcher_icons:

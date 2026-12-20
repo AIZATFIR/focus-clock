@@ -1,6 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
-import 'package:isar/isar.dart';
+import 'package:isar_community/isar.dart';
 
 import '../../models/preset.dart';
 import '../../core/theme.dart';

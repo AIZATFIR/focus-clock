@@ -9,7 +9,7 @@ list(APPEND FLUTTER_PLUGIN_LIST
   firebase_core
   flutter_secure_storage_windows
   flutter_tts
-  isar_flutter_libs
+  isar_community_flutter_libs
   screen_retriever_windows
   speech_to_text_windows
   tray_manager
