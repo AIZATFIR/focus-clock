@@ -170,7 +170,7 @@ class _TaskAuditSheetState extends ConsumerState<TaskAuditSheet> {
                 ],
               ),
               const Text(
-                'Rencanakan malam atau pagi: fokus → proyek → tindakan → jam. Besok, langsung mulai dari Deep Work.',
+                'Fokus → proyek → tindakan → jam.',
                 style: TextStyle(color: AppPalette.textDim, fontSize: 15),
               ),
               const SizedBox(height: 18),

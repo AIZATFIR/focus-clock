@@ -9,6 +9,7 @@ import 'core/theme.dart';
 import 'core/time_math.dart';
 import 'core/platform_support.dart';
 import 'features/focusclock/widgets/focus_session_view.dart';
+import 'features/onboarding/onboarding_screen.dart';
 import 'features/shell/home_shell.dart';
 import 'models/activity.dart';
 import 'providers/providers.dart';
@@ -100,7 +101,7 @@ class _FocusClockAppState extends ConsumerState<FocusClockApp> {
     final trueBlack = ref.watch(
       settingsProvider.select((s) => s.valueOrNull?.trueBlack ?? false),
     );
-    final hasSettings = ref.watch(settingsProvider.select((s) => s.hasValue));
+    final settings = ref.watch(settingsProvider).valueOrNull;
 
     final mode = switch (themeMode) {
       'light' => ThemeMode.light,
@@ -114,8 +115,10 @@ class _FocusClockAppState extends ConsumerState<FocusClockApp> {
       theme: buildLightTheme(),
       darkTheme: trueBlack ? buildBlackTheme() : buildDarkTheme(themePalette),
       themeMode: mode,
-      home: hasSettings
-          ? const HomeShell()
+      home: settings != null
+          ? settings.hasCompletedOnboarding
+                ? const HomeShell()
+                : const OnboardingScreen()
           : const Scaffold(
               body: Center(
                 child: Column(
