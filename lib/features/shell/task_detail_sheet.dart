@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/theme.dart';
@@ -32,6 +34,8 @@ class _TaskDetailSheetState extends ConsumerState<_TaskDetailSheet> {
   late final TextEditingController _descCtrl;
   late final TextEditingController _categoryCtrl;
   final _subtaskCtrl = TextEditingController();
+  Timer? _autosaveTimer;
+  bool _autosavePending = false;
 
   @override
   void initState() {
@@ -43,6 +47,11 @@ class _TaskDetailSheetState extends ConsumerState<_TaskDetailSheet> {
 
   @override
   void dispose() {
+    _autosaveTimer?.cancel();
+    if (_autosavePending) {
+      _autosavePending = false;
+      unawaited(_saveChanges().catchError((_) {}));
+    }
     _titleCtrl.dispose();
     _descCtrl.dispose();
     _categoryCtrl.dispose();
@@ -51,6 +60,9 @@ class _TaskDetailSheetState extends ConsumerState<_TaskDetailSheet> {
   }
 
   Future<void> _saveChanges() async {
+    _autosaveTimer?.cancel();
+    _autosaveTimer = null;
+    _autosavePending = false;
     widget.task.title = _titleCtrl.text.trim().isEmpty
         ? 'Untitled Task'
         : _titleCtrl.text.trim();
@@ -61,6 +73,27 @@ class _TaskDetailSheetState extends ConsumerState<_TaskDetailSheet> {
         ? null
         : _categoryCtrl.text.trim();
     await ref.read(taskRepoProvider).update(widget.task);
+  }
+
+  void _scheduleAutosave() {
+    _autosavePending = true;
+    _autosaveTimer?.cancel();
+    _autosaveTimer = Timer(const Duration(milliseconds: 400), () {
+      unawaited(_flushAutosave());
+    });
+  }
+
+  Future<void> _flushAutosave() async {
+    if (!_autosavePending || !mounted) return;
+    try {
+      await _saveChanges();
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Perubahan belum tersimpan.')),
+        );
+      }
+    }
   }
 
   Future<void> _addSubtask() async {
@@ -118,7 +151,7 @@ class _TaskDetailSheetState extends ConsumerState<_TaskDetailSheet> {
 
             TextField(
               controller: _categoryCtrl,
-              onChanged: (_) => _saveChanges(),
+              onChanged: (_) => _scheduleAutosave(),
               textCapitalization: TextCapitalization.words,
               style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
               decoration: InputDecoration(
@@ -226,7 +259,7 @@ class _TaskDetailSheetState extends ConsumerState<_TaskDetailSheet> {
             // Title Input
             TextField(
               controller: _titleCtrl,
-              onChanged: (_) => _saveChanges(),
+              onChanged: (_) => _scheduleAutosave(),
               style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
               decoration: InputDecoration(
                 labelText: 'Tindakan',
@@ -249,7 +282,7 @@ class _TaskDetailSheetState extends ConsumerState<_TaskDetailSheet> {
             TextField(
               controller: _descCtrl,
               maxLines: 3,
-              onChanged: (_) => _saveChanges(),
+              onChanged: (_) => _scheduleAutosave(),
               style: const TextStyle(fontSize: 14),
               decoration: InputDecoration(
                 labelText: 'Catatan',
