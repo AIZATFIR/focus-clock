@@ -24,6 +24,24 @@ enum AiExecutionMode {
   final String label;
 }
 
+enum _AiRetryRoute { geminiDirect, openAiCompatibleDirect, serverFallback }
+
+class _PendingAiRetry {
+  const _PendingAiRetry({
+    required this.userMessage,
+    required this.route,
+    this.apiKey,
+    this.baseUrl,
+    this.modelName,
+  });
+
+  final String userMessage;
+  final _AiRetryRoute route;
+  final String? apiKey;
+  final String? baseUrl;
+  final String? modelName;
+}
+
 String aiUserFacingError(Object error) => error is TimeoutException
     ? 'Aura belum mendapat respons dari model. Periksa koneksi atau provider, lalu coba lagi.'
     : 'Aura belum bisa merespons. Periksa koneksi dan pengaturan AI, lalu coba lagi.';
@@ -290,12 +308,18 @@ class ChatMessage {
     this.isLoading = false,
     this.modeLabel,
     this.proposalIds = const [],
+    this.isDeliveryFailure = false,
+    this.isRetryAvailable = false,
+    this.isRetryLoading = false,
   });
   final String role; // 'user' | 'model'
   final String text;
   final bool isLoading;
   final String? modeLabel;
   final List<String> proposalIds;
+  final bool isDeliveryFailure;
+  final bool isRetryAvailable;
+  final bool isRetryLoading;
 }
 
 enum AiActionProposalStatus { pending, applying, applied, cancelled, failed }
@@ -419,8 +443,10 @@ class AiService {
   bool _initialized = false;
   bool _toolCallsUnsupported = false;
   AiExecutionMode _activeMode = AiExecutionMode.demoFallback;
+  _PendingAiRetry? _pendingRetry;
 
   AiExecutionMode get activeMode => _activeMode;
+  bool get hasRetryableTurn => _pendingRetry != null;
   List<AiActionProposal> get pendingProposals => _proposals.values
       .where((proposal) => proposal.status == AiActionProposalStatus.pending)
       .toList(growable: false);
@@ -506,25 +532,25 @@ PANGGILAN TOOL AUTOMATION:
   Future<String> send(String userMessage) async {
     await _ensureInit();
     _lastTurnProposalIds.clear();
-    _history.add({'role': 'user', 'content': userMessage});
+    _pendingRetry = null;
+    final historyBeforeTurn = _history.length;
 
     final userGeminiKey = (await _secureStorage.getGeminiApiKey()) ?? apiKey;
+    late final _AiRetryRoute route;
 
     // Determine Mode
     try {
       if (userGeminiKey.isNotEmpty && userGeminiKey.startsWith('AIza')) {
         _activeMode = AiExecutionMode.byokGeminiDirect;
-        try {
-          return _addDraftNotice(
-            await _sendGeminiDirect(userMessage, userGeminiKey),
-          );
-        } catch (e) {
-          // Fallback to server side if BYOK fails
-          _activeMode = AiExecutionMode.serverOpenRouter;
-          return _addDraftNotice(await _sendServerFallback(userMessage));
-        }
+        route = _AiRetryRoute.geminiDirect;
+        _history.add({'role': 'user', 'content': userMessage});
+        return _addDraftNotice(
+          await _sendGeminiDirect(userMessage, userGeminiKey),
+        );
       } else if (userGeminiKey.isNotEmpty || _isLoopbackProvider(baseUrl)) {
         _activeMode = AiExecutionMode.byokOpenAiCompatibleDirect;
+        route = _AiRetryRoute.openAiCompatibleDirect;
+        _history.add({'role': 'user', 'content': userMessage});
         return _addDraftNotice(
           await _callOpenAiCompatibleDirect(
             key: userGeminiKey,
@@ -534,11 +560,80 @@ PANGGILAN TOOL AUTOMATION:
         );
       } else {
         _activeMode = AiExecutionMode.serverOpenRouter;
+        route = _AiRetryRoute.serverFallback;
+        _history.add({'role': 'user', 'content': userMessage});
         return _addDraftNotice(await _sendServerFallback(userMessage));
       }
     } catch (_) {
       if (_lastTurnProposalIds.isNotEmpty) return _addDraftNotice('');
-      rethrow;
+      _restoreFailedTurn(historyBeforeTurn);
+      _pendingRetry = _PendingAiRetry(
+        userMessage: userMessage,
+        route: route,
+        apiKey:
+            route == _AiRetryRoute.geminiDirect ||
+                route == _AiRetryRoute.openAiCompatibleDirect
+            ? userGeminiKey
+            : null,
+        baseUrl: route == _AiRetryRoute.openAiCompatibleDirect ? baseUrl : null,
+        modelName: route == _AiRetryRoute.openAiCompatibleDirect ? model : null,
+      );
+      return _retryableFailureMessage;
+    }
+  }
+
+  static const _retryableFailureMessage =
+      'Provider pilihan tidak merespons. Pesan tetap di perangkat dan tidak dikirim ke provider lain. Coba lagi atau periksa Pengaturan AI.';
+
+  void _restoreFailedTurn(int historyLength) {
+    if (_history.length > historyLength) {
+      _history.removeRange(historyLength, _history.length);
+    }
+  }
+
+  Future<String?> retry() async {
+    final pending = _pendingRetry;
+    if (pending == null) return null;
+
+    _pendingRetry = null;
+    _lastTurnProposalIds.clear();
+    final historyBeforeTurn = _history.length;
+    _history.add({'role': 'user', 'content': pending.userMessage});
+
+    switch (pending.route) {
+      case _AiRetryRoute.geminiDirect:
+        _activeMode = AiExecutionMode.byokGeminiDirect;
+        break;
+      case _AiRetryRoute.openAiCompatibleDirect:
+        _activeMode = AiExecutionMode.byokOpenAiCompatibleDirect;
+        break;
+      case _AiRetryRoute.serverFallback:
+        _activeMode = AiExecutionMode.serverOpenRouter;
+        break;
+    }
+
+    try {
+      final reply = switch (pending.route) {
+        _AiRetryRoute.geminiDirect => await _sendGeminiDirect(
+          pending.userMessage,
+          pending.apiKey!,
+        ),
+        _AiRetryRoute.openAiCompatibleDirect =>
+          await _callOpenAiCompatibleDirect(
+            key: pending.apiKey!,
+            url: pending.baseUrl!,
+            modelName: pending.modelName!,
+          ),
+        _AiRetryRoute.serverFallback => await _sendServerFallback(
+          pending.userMessage,
+        ),
+      };
+      return _addDraftNotice(reply);
+    } catch (_) {
+      if (_lastTurnProposalIds.isNotEmpty) return _addDraftNotice('');
+      _restoreFailedTurn(historyBeforeTurn);
+      _pendingRetry = pending;
+      return _retryableFailureMessage;
     }
   }
 
@@ -777,8 +872,7 @@ PANGGILAN TOOL AUTOMATION:
         _history.add({'role': 'assistant', 'content': reply});
         return reply;
       }
-      // Fall back to HTTP endpoint if SDK fails
-      return await _sendServerFallback(userMessage);
+      rethrow;
     }
   }
 
@@ -1588,5 +1682,6 @@ Gunakan list_activities hanya untuk membaca jadwal; argumen date (YYYY-MM-DD) op
     _proposals.clear();
     _lastTurnProposalIds.clear();
     _initialized = false;
+    _pendingRetry = null;
   }
 }

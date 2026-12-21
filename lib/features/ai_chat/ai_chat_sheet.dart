@@ -57,13 +57,25 @@ class _AiChatPanelState extends ConsumerState<AiChatPanel> {
     if (text.isEmpty || _sending) return;
 
     _ctrl.clear();
+    final transcript = [...ref.read(aiTranscriptProvider)];
+    ref.read(aiTranscriptProvider.notifier).state = [
+      for (final message in transcript)
+        message.isDeliveryFailure
+            ? ChatMessage(
+                role: message.role,
+                text: message.text,
+                modeLabel: message.modeLabel,
+                isDeliveryFailure: true,
+              )
+            : message,
+    ];
     _append(ChatMessage(role: 'user', text: text));
     _append(ChatMessage(role: 'model', text: '', isLoading: true));
     setState(() => _sending = true);
     _scrollToBottom();
 
+    final ai = ref.read(aiServiceProvider);
     try {
-      final ai = ref.read(aiServiceProvider);
       final reply = await ai.send(text);
       final modeLabel = ai.activeMode.label;
 
@@ -72,18 +84,79 @@ class _AiChatPanelState extends ConsumerState<AiChatPanel> {
           role: 'model',
           text: reply,
           modeLabel: modeLabel,
-          proposalIds: ai.lastTurnProposals.map((proposal) => proposal.id).toList(),
+          proposalIds: ai.lastTurnProposals
+              .map((proposal) => proposal.id)
+              .toList(),
+          isDeliveryFailure: ai.hasRetryableTurn,
+          isRetryAvailable: ai.hasRetryableTurn,
         ),
       );
 
       // Aura Voice Output (TTS)
-      ref.read(voiceAssistantServiceProvider).speak(reply);
+      if (!ai.hasRetryableTurn) {
+        ref.read(voiceAssistantServiceProvider).speak(reply);
+      }
     } catch (e) {
-      _replaceLast(ChatMessage(role: 'model', text: aiUserFacingError(e)));
+      _replaceLast(
+        ChatMessage(
+          role: 'model',
+          text: aiUserFacingError(e),
+          isDeliveryFailure: ai.hasRetryableTurn,
+          isRetryAvailable: ai.hasRetryableTurn,
+        ),
+      );
     } finally {
       if (mounted) setState(() => _sending = false);
       _scrollToBottom();
       _focus.requestFocus();
+    }
+  }
+
+  Future<void> _retry(ChatMessage message) async {
+    if (_sending || !message.isRetryAvailable) return;
+    final messages = [...ref.read(aiTranscriptProvider)];
+    final index = messages.indexOf(message);
+    if (index < 0) return;
+
+    messages[index] = ChatMessage(
+      role: 'model',
+      text: message.text,
+      modeLabel: message.modeLabel,
+      isDeliveryFailure: true,
+      isRetryAvailable: true,
+      isRetryLoading: true,
+    );
+    ref.read(aiTranscriptProvider.notifier).state = messages;
+    setState(() => _sending = true);
+
+    final ai = ref.read(aiServiceProvider);
+    try {
+      final reply = await ai.retry();
+      messages[index] = ChatMessage(
+        role: 'model',
+        text: reply ?? message.text,
+        modeLabel: ai.activeMode.label,
+        proposalIds: ai.lastTurnProposals
+            .map((proposal) => proposal.id)
+            .toList(),
+        isDeliveryFailure: ai.hasRetryableTurn,
+        isRetryAvailable: ai.hasRetryableTurn,
+      );
+      ref.read(aiTranscriptProvider.notifier).state = [...messages];
+      if (!ai.hasRetryableTurn && reply != null) {
+        ref.read(voiceAssistantServiceProvider).speak(reply);
+      }
+    } catch (error) {
+      messages[index] = ChatMessage(
+        role: 'model',
+        text: aiUserFacingError(error),
+        isDeliveryFailure: ai.hasRetryableTurn,
+        isRetryAvailable: ai.hasRetryableTurn,
+      );
+      ref.read(aiTranscriptProvider.notifier).state = [...messages];
+    } finally {
+      if (mounted) setState(() => _sending = false);
+      _scrollToBottom();
     }
   }
 
@@ -93,11 +166,13 @@ class _AiChatPanelState extends ConsumerState<AiChatPanel> {
       voice.stopListening();
     } else {
       widget.onExpandSheet?.call();
-      voice.startListening(onResult: (spokenText) {
-        if (spokenText.trim().isNotEmpty) {
-          _ctrl.text = spokenText;
-        }
-      });
+      voice.startListening(
+        onResult: (spokenText) {
+          if (spokenText.trim().isNotEmpty) {
+            _ctrl.text = spokenText;
+          }
+        },
+      );
     }
   }
 
@@ -149,7 +224,11 @@ class _AiChatPanelState extends ConsumerState<AiChatPanel> {
           padding: const EdgeInsets.fromLTRB(16, 4, 8, 0),
           child: Row(
             children: [
-              const Icon(Icons.auto_awesome, size: 18, color: AppPalette.accent),
+              const Icon(
+                Icons.auto_awesome,
+                size: 18,
+                color: AppPalette.accent,
+              ),
               const SizedBox(width: 8),
               const Text(
                 'Pendamping tujuan',
@@ -162,11 +241,17 @@ class _AiChatPanelState extends ConsumerState<AiChatPanel> {
                 decoration: BoxDecoration(
                   color: AppPalette.accent.withValues(alpha: 0.15),
                   borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: AppPalette.accent.withValues(alpha: 0.3)),
+                  border: Border.all(
+                    color: AppPalette.accent.withValues(alpha: 0.3),
+                  ),
                 ),
                 child: Text(
                   activeMode.label,
-                  style: const TextStyle(fontSize: 10, color: AppPalette.accent, fontWeight: FontWeight.w500),
+                  style: const TextStyle(
+                    fontSize: 10,
+                    color: AppPalette.accent,
+                    fontWeight: FontWeight.w500,
+                  ),
                 ),
               ),
               const Spacer(),
@@ -195,6 +280,7 @@ class _AiChatPanelState extends ConsumerState<AiChatPanel> {
                   itemCount: messages.length,
                   itemBuilder: (_, i) => _Bubble(
                     msg: messages[i],
+                    onRetry: () => _retry(messages[i]),
                     proposals: messages[i].proposalIds
                         .map(ai.proposalById)
                         .whereType<AiActionProposal>()
@@ -224,9 +310,7 @@ class _AiChatPanelState extends ConsumerState<AiChatPanel> {
                         style: IconButton.styleFrom(
                           backgroundColor: listening
                               ? Colors.redAccent
-                              : (speaking
-                                  ? AppPalette.accent
-                                  : AppPalette.bg),
+                              : (speaking ? AppPalette.accent : AppPalette.bg),
                           foregroundColor: listening || speaking
                               ? Colors.white
                               : AppPalette.accent,
@@ -260,11 +344,15 @@ class _AiChatPanelState extends ConsumerState<AiChatPanel> {
                   decoration: InputDecoration(
                     hintText: '',
                     hintStyle: const TextStyle(
-                        color: AppPalette.textDim, fontSize: 14),
+                      color: AppPalette.textDim,
+                      fontSize: 14,
+                    ),
                     filled: true,
                     fillColor: AppPalette.bg,
                     contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 14, vertical: 10),
+                      horizontal: 14,
+                      vertical: 10,
+                    ),
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(24),
                       borderSide: BorderSide.none,
@@ -282,8 +370,9 @@ class _AiChatPanelState extends ConsumerState<AiChatPanel> {
                         child: Padding(
                           padding: EdgeInsets.all(10),
                           child: CircularProgressIndicator(
-                              strokeWidth: 2.5,
-                              color: AppPalette.accent),
+                            strokeWidth: 2.5,
+                            color: AppPalette.accent,
+                          ),
                         ),
                       )
                     : IconButton(
@@ -309,11 +398,13 @@ class _AiChatPanelState extends ConsumerState<AiChatPanel> {
 class _Bubble extends StatelessWidget {
   const _Bubble({
     required this.msg,
+    required this.onRetry,
     required this.proposals,
     required this.onConfirm,
     required this.onCancel,
   });
   final ChatMessage msg;
+  final VoidCallback onRetry;
   final List<AiActionProposal> proposals;
   final ValueChanged<AiActionProposal> onConfirm;
   final ValueChanged<AiActionProposal> onCancel;
@@ -324,8 +415,9 @@ class _Bubble extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Row(
-        mainAxisAlignment:
-            isUser ? MainAxisAlignment.end : MainAxisAlignment.start,
+        mainAxisAlignment: isUser
+            ? MainAxisAlignment.end
+            : MainAxisAlignment.start,
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
           if (!isUser) ...[
@@ -338,7 +430,12 @@ class _Bubble extends StatelessWidget {
                 shape: BoxShape.circle,
               ),
               child: const Center(
-                  child: Icon(Icons.auto_awesome, size: 14, color: AppPalette.accent)),
+                child: Icon(
+                  Icons.auto_awesome,
+                  size: 14,
+                  color: AppPalette.accent,
+                ),
+              ),
             ),
           ],
           Flexible(
@@ -362,23 +459,71 @@ class _Bubble extends StatelessWidget {
                 ),
               ),
               child: msg.isLoading
-                  ? const SizedBox(
-                      width: 40,
-                      height: 16,
-                      child: _ThreeDots(),
-                    )
+                  ? const SizedBox(width: 40, height: 16, child: _ThreeDots())
                   : Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         MarkdownBody(
                           data: msg.text,
                           styleSheet: MarkdownStyleSheet(
-                            p: const TextStyle(fontSize: 14, color: AppPalette.text),
-                            strong: const TextStyle(fontWeight: FontWeight.w600, color: AppPalette.text),
-                            em: const TextStyle(fontStyle: FontStyle.italic, color: AppPalette.text),
+                            p: const TextStyle(
+                              fontSize: 14,
+                              color: AppPalette.text,
+                            ),
+                            strong: const TextStyle(
+                              fontWeight: FontWeight.w600,
+                              color: AppPalette.text,
+                            ),
+                            em: const TextStyle(
+                              fontStyle: FontStyle.italic,
+                              color: AppPalette.text,
+                            ),
                             listBullet: const TextStyle(color: AppPalette.text),
                           ),
                         ),
+                        if (msg.isDeliveryFailure) ...[
+                          const SizedBox(height: 8),
+                          Wrap(
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            spacing: 6,
+                            children: [
+                              const Icon(
+                                Icons.error_outline,
+                                size: 16,
+                                color: AppPalette.textDim,
+                              ),
+                              const Text(
+                                'Pesan belum terkirim',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: AppPalette.textDim,
+                                ),
+                              ),
+                              if (msg.isRetryAvailable)
+                                TextButton.icon(
+                                  onPressed: msg.isRetryLoading
+                                      ? null
+                                      : onRetry,
+                                  icon: msg.isRetryLoading
+                                      ? const SizedBox(
+                                          width: 14,
+                                          height: 14,
+                                          child: CircularProgressIndicator(
+                                            strokeWidth: 2,
+                                          ),
+                                        )
+                                      : const Icon(Icons.refresh, size: 16),
+                                  label: const Text('Coba lagi'),
+                                  style: TextButton.styleFrom(
+                                    minimumSize: const Size(44, 36),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ],
                         for (final proposal in proposals) ...[
                           const SizedBox(height: 10),
                           _ActionProposalCard(
@@ -449,10 +594,7 @@ class _ActionProposalCard extends StatelessWidget {
               spacing: 8,
               runSpacing: 8,
               children: [
-                OutlinedButton(
-                  onPressed: onCancel,
-                  child: const Text('Batal'),
-                ),
+                OutlinedButton(onPressed: onCancel, child: const Text('Batal')),
                 FilledButton(
                   onPressed: onConfirm,
                   style: FilledButton.styleFrom(
@@ -505,8 +647,10 @@ class _ThreeDotsState extends State<_ThreeDots>
           mainAxisSize: MainAxisSize.min,
           children: List.generate(3, (i) {
             final phase = (_c.value - i * 0.2).clamp(0.0, 1.0);
-            final opacity = (phase < 0.5 ? phase * 2 : (1 - phase) * 2)
-                .clamp(0.3, 1.0);
+            final opacity = (phase < 0.5 ? phase * 2 : (1 - phase) * 2).clamp(
+              0.3,
+              1.0,
+            );
             return Container(
               width: 7,
               height: 7,
