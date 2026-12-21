@@ -528,9 +528,28 @@ PANGGILAN TOOL AUTOMATION:
     _initialized = true;
   }
 
+  void _refreshCurrentTimeContext() {
+    final systemIndex = _history.indexWhere(
+      (message) => message['role'] == 'system',
+    );
+    if (systemIndex < 0) return;
+    final current = _history[systemIndex]['content'];
+    if (current is! String) return;
+
+    final now = DateTime.now();
+    final time =
+        '${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}';
+    final refreshed = current.replaceFirst(
+      RegExp(r'2\. Selalu sadar konteks waktu pengguna saat ini: [^\n]*'),
+      '2. Selalu sadar konteks waktu pengguna saat ini: ${_fmtDate(now)} $time (Timezone: ${now.timeZoneName}).',
+    );
+    _history[systemIndex]['content'] = refreshed;
+  }
+
   /// Send message via Hybrid Architecture (BYOK Gemini SDK or Server-Side Fallback)
   Future<String> send(String userMessage) async {
     await _ensureInit();
+    _refreshCurrentTimeContext();
     _lastTurnProposalIds.clear();
     _pendingRetry = null;
     final historyBeforeTurn = _history.length;

@@ -173,6 +173,7 @@ class _HomeShellState extends ConsumerState<HomeShell>
     final keyPlanningMode = settings?.keyPlanningMode ?? 'J';
 
     final compactNavigation = MediaQuery.sizeOf(context).width < 600;
+    final narrowNavigation = MediaQuery.sizeOf(context).width < 360;
 
     const leftWidth = 380.0;
     const rightWidth = 360.0;
@@ -200,9 +201,11 @@ class _HomeShellState extends ConsumerState<HomeShell>
                 ref.read(selectedAppModeProvider.notifier).state = 'launching';
               },
             ),
-            title: compactNavigation
-                ? const Text('Focus Clock')
-                : _navigationTabBar(),
+            title: narrowNavigation
+                ? null
+                : compactNavigation
+                    ? const Text('Focus Clock')
+                    : _navigationTabBar(),
             centerTitle: !compactNavigation,
             bottom: compactNavigation
                 ? PreferredSize(
