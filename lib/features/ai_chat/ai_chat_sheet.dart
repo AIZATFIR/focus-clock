@@ -543,7 +543,7 @@ class _Bubble extends StatelessWidget {
   }
 }
 
-class _ActionProposalCard extends StatelessWidget {
+class _ActionProposalCard extends StatefulWidget {
   const _ActionProposalCard({
     required this.proposal,
     required this.onConfirm,
@@ -555,7 +555,26 @@ class _ActionProposalCard extends StatelessWidget {
   final VoidCallback onCancel;
 
   @override
+  State<_ActionProposalCard> createState() => _ActionProposalCardState();
+}
+
+class _ActionProposalCardState extends State<_ActionProposalCard> {
+  Future<void> _editAdaptiveGoal() async {
+    final edited = await showDialog<Map<String, dynamic>>(
+      context: context,
+      builder: (_) =>
+          _AdaptiveGoalEditDialog(arguments: widget.proposal.arguments),
+    );
+    if (edited == null || !mounted) return;
+    widget.proposal.arguments
+      ..clear()
+      ..addAll(edited);
+    setState(() {});
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final proposal = widget.proposal;
     final pending = proposal.status == AiActionProposalStatus.pending;
     final statusText = switch (proposal.status) {
       AiActionProposalStatus.pending => 'Menunggu persetujuan',
@@ -594,19 +613,269 @@ class _ActionProposalCard extends StatelessWidget {
               spacing: 8,
               runSpacing: 8,
               children: [
-                OutlinedButton(onPressed: onCancel, child: const Text('Batal')),
+                if (proposal.toolName == 'schedule_adaptive_goal')
+                  TextButton(
+                    onPressed: _editAdaptiveGoal,
+                    child: const Text('Ubah'),
+                  ),
+                OutlinedButton(
+                  onPressed: widget.onCancel,
+                  child: const Text('Batal'),
+                ),
                 FilledButton(
-                  onPressed: onConfirm,
+                  onPressed: widget.onConfirm,
                   style: FilledButton.styleFrom(
                     backgroundColor: AppPalette.accent,
                     foregroundColor: Colors.black,
                   ),
-                  child: const Text('Terapkan ke clock'),
+                  child: const Text('Terapkan'),
                 ),
               ],
             ),
           ],
         ],
+      ),
+    );
+  }
+}
+
+class _AdaptiveGoalEditDialog extends StatefulWidget {
+  const _AdaptiveGoalEditDialog({required this.arguments});
+
+  final Map<String, dynamic> arguments;
+
+  @override
+  State<_AdaptiveGoalEditDialog> createState() =>
+      _AdaptiveGoalEditDialogState();
+}
+
+class _AdaptiveGoalEditDialogState extends State<_AdaptiveGoalEditDialog> {
+  late final TextEditingController _goalController;
+  late DateTime _targetDate;
+  late TimeOfDay _startTime;
+  late double _dailyHours;
+  late int _daysPerWeek;
+
+  @override
+  void initState() {
+    super.initState();
+    final args = widget.arguments;
+    _goalController = TextEditingController(
+      text: args['goal_title'] as String? ?? '',
+    );
+    final today = DateUtils.dateOnly(DateTime.now());
+    final targetDate = DateTime.tryParse(args['target_date'] as String? ?? '');
+    _targetDate =
+        targetDate != null && DateUtils.dateOnly(targetDate).isAfter(today)
+        ? DateUtils.dateOnly(targetDate)
+        : today.add(const Duration(days: 30));
+    final timeParts = (args['start_time'] as String? ?? '16:00').split(':');
+    final hour = int.tryParse(timeParts.first);
+    final minute = timeParts.length > 1 ? int.tryParse(timeParts[1]) : null;
+    _startTime = TimeOfDay(
+      hour: hour != null && hour >= 0 && hour < 24 ? hour : 16,
+      minute: minute != null && minute >= 0 && minute < 60 ? minute : 0,
+    );
+    final duration = (args['daily_hours'] as num?)?.toDouble() ?? 1;
+    _dailyHours = const [0.5, 1, 1.5, 2, 3, 4].contains(duration)
+        ? duration
+        : 1;
+    _daysPerWeek = (args['days_per_week'] as num?)?.toInt() == 7 ? 7 : 5;
+  }
+
+  @override
+  void dispose() {
+    _goalController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _chooseDate() async {
+    final today = DateUtils.dateOnly(DateTime.now());
+    final selected = await showDatePicker(
+      context: context,
+      initialDate: _targetDate.isAfter(today)
+          ? _targetDate
+          : today.add(const Duration(days: 1)),
+      firstDate: today.add(const Duration(days: 1)),
+      lastDate: today.add(const Duration(days: 365 * 5)),
+      builder: (context, child) => Theme(
+        data: Theme.of(context).copyWith(
+          colorScheme: Theme.of(context).colorScheme.copyWith(
+            primary: AppPalette.accent,
+            surface: AppPalette.card,
+          ),
+        ),
+        child: child!,
+      ),
+    );
+    if (selected != null) setState(() => _targetDate = selected);
+  }
+
+  Future<void> _chooseTime() async {
+    final selected = await showTimePicker(
+      context: context,
+      initialTime: _startTime,
+      builder: (context, child) => Theme(
+        data: Theme.of(context).copyWith(
+          colorScheme: Theme.of(context).colorScheme.copyWith(
+            primary: AppPalette.accent,
+            surface: AppPalette.card,
+          ),
+        ),
+        child: MediaQuery(
+          data: MediaQuery.of(context).copyWith(alwaysUse24HourFormat: true),
+          child: child!,
+        ),
+      ),
+    );
+    if (selected != null) setState(() => _startTime = selected);
+  }
+
+  String _dateLabel(DateTime date) =>
+      '${date.day.toString().padLeft(2, '0')}/${date.month.toString().padLeft(2, '0')}/${date.year}';
+
+  String _timeLabel(TimeOfDay time) =>
+      '${time.hour.toString().padLeft(2, '0')}:${time.minute.toString().padLeft(2, '0')}';
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      backgroundColor: AppPalette.card,
+      title: const Text('Atur latihan'),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            TextField(
+              controller: _goalController,
+              autofocus: true,
+              maxLength: 120,
+              onChanged: (_) => setState(() {}),
+              decoration: const InputDecoration(
+                labelText: 'Tujuan',
+                counterText: '',
+              ),
+            ),
+            const SizedBox(height: 8),
+            _PlanValueRow(
+              label: 'Target',
+              value: _dateLabel(_targetDate),
+              onTap: _chooseDate,
+            ),
+            _PlanValueRow(
+              label: 'Mulai',
+              value: _timeLabel(_startTime),
+              onTap: _chooseTime,
+            ),
+            const SizedBox(height: 12),
+            DropdownButtonFormField<double>(
+              initialValue: _dailyHours,
+              decoration: const InputDecoration(labelText: 'Durasi'),
+              items: const <double>[0.5, 1, 1.5, 2, 3, 4]
+                  .map(
+                    (hours) => DropdownMenuItem(
+                      value: hours,
+                      child: Text(
+                        hours == 0.5
+                            ? '30 menit'
+                            : '${hours % 1 == 0 ? hours.toInt() : hours} jam',
+                      ),
+                    ),
+                  )
+                  .toList(),
+              onChanged: (value) {
+                if (value != null) setState(() => _dailyHours = value);
+              },
+            ),
+            const SizedBox(height: 12),
+            const Text(
+              'Hari latihan',
+              style: TextStyle(color: AppPalette.textDim, fontSize: 13),
+            ),
+            const SizedBox(height: 6),
+            SegmentedButton<int>(
+              segments: const [
+                ButtonSegment(value: 5, label: Text('Hari kerja')),
+                ButtonSegment(value: 7, label: Text('Setiap hari')),
+              ],
+              selected: {_daysPerWeek},
+              onSelectionChanged: (value) =>
+                  setState(() => _daysPerWeek = value.first),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        Align(
+          alignment: Alignment.centerRight,
+          child: Wrap(
+            spacing: 8,
+            runSpacing: 4,
+            children: [
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('Batal'),
+              ),
+              FilledButton(
+                onPressed: _goalController.text.trim().isEmpty
+                    ? null
+                    : () {
+                        Navigator.pop(context, {
+                          ...widget.arguments,
+                          'goal_title': _goalController.text.trim(),
+                          'target_date':
+                              '${_targetDate.year.toString().padLeft(4, '0')}-${_targetDate.month.toString().padLeft(2, '0')}-${_targetDate.day.toString().padLeft(2, '0')}',
+                          'start_time': _timeLabel(_startTime),
+                          'daily_hours': _dailyHours,
+                          'days_per_week': _daysPerWeek,
+                        });
+                      },
+                child: const Text('Simpan draf'),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _PlanValueRow extends StatelessWidget {
+  const _PlanValueRow({
+    required this.label,
+    required this.value,
+    required this.onTap,
+  });
+
+  final String label;
+  final String value;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(10),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 12),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                label,
+                style: const TextStyle(color: AppPalette.textDim),
+              ),
+            ),
+            Text(value, style: const TextStyle(color: AppPalette.text)),
+            const SizedBox(width: 4),
+            const Icon(
+              Icons.chevron_right,
+              size: 18,
+              color: AppPalette.textDim,
+            ),
+          ],
+        ),
       ),
     );
   }
