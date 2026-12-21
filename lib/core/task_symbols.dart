@@ -130,6 +130,7 @@ class _TaskSymbolPickerState extends State<_TaskSymbolPicker> {
                 Expanded(
                   child: TextField(
                     controller: _customSymbolController,
+                    maxLength: 100,
                     textInputAction: TextInputAction.done,
                     decoration: const InputDecoration(
                       hintText: 'Emoji atau simbol bebas',
